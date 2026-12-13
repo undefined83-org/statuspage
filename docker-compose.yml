@@ -1,0 +1,83 @@
+# Local development. Production uses the digest-pinned GitOps manifests.
+x-image: &image
+  image: status-page-local
+  build: .
+
+x-database-url: &database-url postgres://status:status@postgres:5432/status
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: status
+      POSTGRES_PASSWORD: status
+      POSTGRES_DB: status
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U status -d status"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  migrate:
+    <<: *image
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: *database-url
+    command: ["migrate"]
+
+  seed:
+    image: postgres:16-alpine
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      PGPASSWORD: status
+    volumes:
+      - ./db/seed.sql:/seed.sql:ro
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -e
+        psql -h postgres -U status -d status -v ON_ERROR_STOP=1 -f /seed.sql
+
+  web:
+    <<: *image
+    depends_on:
+      seed:
+        condition: service_completed_successfully
+    environment:
+      DATABASE_URL: *database-url
+      STATUS_PAGE_PUBLIC_URL: http://localhost:8080
+      STATUS_PAGE_ADMIN_TOKEN: ${STATUS_PAGE_ADMIN_TOKEN:?set STATUS_PAGE_ADMIN_TOKEN in .env}
+      STATUS_PAGE_SESSION_KEY: ${STATUS_PAGE_SESSION_KEY:-}
+      STATUS_PAGE_OIDC_ISSUER: ${STATUS_PAGE_OIDC_ISSUER:-}
+      STATUS_PAGE_OIDC_CLIENT_ID: ${STATUS_PAGE_OIDC_CLIENT_ID:-}
+      STATUS_PAGE_OIDC_CLIENT_SECRET: ${STATUS_PAGE_OIDC_CLIENT_SECRET:-}
+      STATUS_PAGE_OIDC_REDIRECT_URI: ${STATUS_PAGE_OIDC_REDIRECT_URI:-}
+    ports:
+      - "127.0.0.1:8080:8080"
+    command: ["web"]
+
+  service:
+    <<: *image
+    depends_on:
+      seed:
+        condition: service_completed_successfully
+    environment:
+      DATABASE_URL: *database-url
+      STATUS_PAGE_PUBLIC_URL: http://localhost:8080
+      STATUS_PAGE_MAIL_FROM: Status <status@example.test>
+      STATUS_PAGE_SMTP_HOST: 127.0.0.1
+      STATUS_PAGE_SMTP_PORT: "1"
+      STATUS_PAGE_SMTP_TLS: none
+      STATUS_PAGE_MAIL_TEST_MODE: "1"
+      STATUS_PAGE_SUBSCRIBER_TOKEN_KEY_ENV: LOCAL_SUBSCRIBER_TOKEN_KEY
+      LOCAL_SUBSCRIBER_TOKEN_KEY: ${LOCAL_SUBSCRIBER_TOKEN_KEY:?set LOCAL_SUBSCRIBER_TOKEN_KEY in .env}
+    command: ["service"]
+
+volumes:
+  pgdata:

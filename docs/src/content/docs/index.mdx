@@ -1,0 +1,64 @@
+---
+title: Status Page
+description: "The in-house status page for undefined83: probes, incidents, maintenance and uptime, published at status.undefined83.org."
+template: splash
+hero:
+  tagline: The in-house Statuspage replacement that probes undefined83's services and tells operators, users and agents what is up, what is down and what is planned, at status.undefined83.org.
+  actions:
+    - text: Get started
+      link: /getting-started/quickstart/
+      icon: right-arrow
+    - text: How it works
+      link: /getting-started/overview/
+      icon: open-book
+      variant: minimal
+---
+
+import { CardGrid, LinkCard } from '@astrojs/starlight/components';
+
+## What it does
+
+<CardGrid>
+	<LinkCard
+		title="Automatic status from probes"
+		description="HTTP, TCP, TLS and DNS checks run on a schedule; each component shows the worst result of its checks."
+		href="/features/status-probes/"
+	/>
+	<LinkCard
+		title="HTTP assertions"
+		description="Read a body, a JSON field or a provider's own status page (Contabo) to decide operational, degraded or down."
+		href="/features/http-assertions/"
+	/>
+	<LinkCard
+		title="Incidents"
+		description="Post an incident with updates from investigating to resolved, linked to the components it affects."
+		href="/features/incidents/"
+	/>
+	<LinkCard
+		title="Scheduled maintenance"
+		description="One-off and recurring (daily or weekly) maintenance windows, shown before and while they run."
+		href="/features/maintenance/"
+	/>
+	<LinkCard
+		title="Uptime and history"
+		description="90-day bars, monthly uptime against SLA targets and a history of past incidents."
+		href="/features/uptime-and-history/"
+	/>
+	<LinkCard
+		title="Public API, feeds and live updates"
+		description="Statuspage-compatible JSON, RSS and Atom feeds, and a server-sent event stream for the live page."
+		href="/features/public-api-and-feeds/"
+	/>
+</CardGrid>
+
+## Quickstart
+
+The fewest steps to see the page working on a laptop with Docker. The full version, with
+what to expect after each step, is on the [Quickstart](/getting-started/quickstart/) page.
+
+```sh
+# 1. Build the image:              docker build -t status-page:local .
+# 2. Start Postgres and migrate:   docker run ... status-page:local migrate
+# 3. Seed the demo page and serve: psql ... < db/seed.sql; docker run -p 8080:8080 ... status-page:local
+#    then open http://localhost:8080/demo
+```

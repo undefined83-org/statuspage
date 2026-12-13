@@ -1,0 +1,3 @@
+# Static assets served by the api/ binary at /static.
+# The public page itself is SvelteKit (web/), proxied by api/ — no templates
+# land here any more (status-page#21).

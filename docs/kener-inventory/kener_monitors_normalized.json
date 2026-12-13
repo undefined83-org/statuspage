@@ -1,0 +1,409 @@
+[
+  {
+    "name": "Service 0",
+    "tag": "svc-0",
+    "type": "api",
+    "interval_s": 60,
+    "category": "Demo",
+    "hidden": false,
+    "check": "http",
+    "target": "https://example.com/",
+    "method": "GET",
+    "timeout_ms": 10000,
+    "expect": "UP if 2xx-3xx/429"
+  },
+  {
+    "name": "Service 1",
+    "tag": "registry",
+    "type": "api",
+    "interval_s": 60,
+    "category": "Demo",
+    "hidden": false,
+    "check": "http",
+    "target": "https://example.com/v2/",
+    "method": "GET",
+    "timeout_ms": 10000,
+    "expect": "custom-eval"
+  },
+  {
+    "name": "Service 2",
+    "tag": "svc-2",
+    "type": "api",
+    "interval_s": 60,
+    "category": "Demo",
+    "hidden": false,
+    "check": "http",
+    "target": "https://example.com/",
+    "method": "GET",
+    "timeout_ms": 10000,
+    "expect": "UP if 2xx-3xx/429"
+  },
+  {
+    "name": "Service 3",
+    "tag": "svc-3",
+    "type": "api",
+    "interval_s": 60,
+    "category": "Demo",
+    "hidden": false,
+    "check": "http",
+    "target": "https://example.com/",
+    "method": "GET",
+    "timeout_ms": 10000,
+    "expect": "UP if 2xx-3xx/429"
+  },
+  {
+    "name": "Service 4",
+    "tag": "svc-4",
+    "type": "api",
+    "interval_s": 60,
+    "category": "Demo",
+    "hidden": false,
+    "check": "http",
+    "target": "https://example.com/",
+    "method": "GET",
+    "timeout_ms": 10000,
+    "expect": "UP if 2xx-3xx/429"
+  },
+  {
+    "name": "Service 5",
+    "tag": "svc-5",
+    "type": "api",
+    "interval_s": 60,
+    "category": "Demo",
+    "hidden": false,
+    "check": "http",
+    "target": "https://example.com/",
+    "method": "GET",
+    "timeout_ms": 10000,
+    "expect": "UP if 2xx-3xx/429"
+  },
+  {
+    "name": "Service 6",
+    "tag": "svc-6",
+    "type": "api",
+    "interval_s": 60,
+    "category": "Demo",
+    "hidden": false,
+    "check": "http",
+    "target": "https://example.com/",
+    "method": "GET",
+    "timeout_ms": 10000,
+    "expect": "UP if 2xx-3xx/429"
+  },
+  {
+    "name": "Service 7",
+    "tag": "svc-7",
+    "type": "api",
+    "interval_s": 60,
+    "category": "Demo",
+    "hidden": false,
+    "check": "http",
+    "target": "https://example.com/",
+    "method": "GET",
+    "timeout_ms": 10000,
+    "expect": "UP if 2xx-3xx/429"
+  },
+  {
+    "name": "Service 8",
+    "tag": "svc-8",
+    "type": "api",
+    "interval_s": 60,
+    "category": "Demo",
+    "hidden": false,
+    "check": "http",
+    "target": "https://example.com/",
+    "method": "GET",
+    "timeout_ms": 10000,
+    "expect": "UP if 2xx-3xx/429"
+  },
+  {
+    "name": "Service 9",
+    "tag": "svc-9",
+    "type": "api",
+    "interval_s": 60,
+    "category": "Demo",
+    "hidden": false,
+    "check": "http",
+    "target": "https://example.com/",
+    "method": "GET",
+    "timeout_ms": 10000,
+    "expect": "UP if 2xx-3xx/429"
+  },
+  {
+    "name": "Service 10",
+    "tag": "svc-10",
+    "type": "tcp",
+    "interval_s": 60,
+    "category": "Demo",
+    "hidden": false,
+    "check": "tcp",
+    "target": "example.com:443",
+    "timeout_ms": 10000,
+    "expect": "connect-ok"
+  },
+  {
+    "name": "Service 11",
+    "tag": "svc-11",
+    "type": "tcp",
+    "interval_s": 60,
+    "category": "Demo",
+    "hidden": false,
+    "check": "tcp",
+    "target": "example.com:443",
+    "timeout_ms": 10000,
+    "expect": "connect-ok"
+  },
+  {
+    "name": "Service 12",
+    "tag": "svc-12",
+    "type": "tcp",
+    "interval_s": 60,
+    "category": "Demo",
+    "hidden": false,
+    "check": "tcp",
+    "target": "example.com:443",
+    "timeout_ms": 10000,
+    "expect": "connect-ok"
+  },
+  {
+    "name": "Service 13",
+    "tag": "svc-13",
+    "type": "tcp",
+    "interval_s": 60,
+    "category": "Demo",
+    "hidden": false,
+    "check": "tcp",
+    "target": "example.com:443",
+    "timeout_ms": 10000,
+    "expect": "connect-ok"
+  },
+  {
+    "name": "Service 14",
+    "tag": "svc-14",
+    "type": "group",
+    "interval_s": 60,
+    "category": "Demo",
+    "hidden": false,
+    "check": "group-rollup",
+    "members": []
+  },
+  {
+    "name": "Service 15",
+    "tag": "svc-15",
+    "type": "group",
+    "interval_s": 60,
+    "category": "Demo",
+    "hidden": false,
+    "check": "group-rollup",
+    "members": []
+  },
+  {
+    "name": "Service 16",
+    "tag": "svc-16",
+    "type": "group",
+    "interval_s": 60,
+    "category": "Demo",
+    "hidden": false,
+    "check": "group-rollup",
+    "members": []
+  },
+  {
+    "name": "Service 17",
+    "tag": "svc-17",
+    "type": "group",
+    "interval_s": 60,
+    "category": "Demo",
+    "hidden": false,
+    "check": "group-rollup",
+    "members": []
+  },
+  {
+    "name": "Service 18",
+    "tag": "svc-18",
+    "type": "group",
+    "interval_s": 60,
+    "category": "Demo",
+    "hidden": false,
+    "check": "group-rollup",
+    "members": []
+  },
+  {
+    "name": "Service 19",
+    "tag": "svc-19",
+    "type": "group",
+    "interval_s": 60,
+    "category": "Demo",
+    "hidden": false,
+    "check": "group-rollup",
+    "members": []
+  },
+  {
+    "name": "Service 20",
+    "tag": "svc-20",
+    "type": "api",
+    "interval_s": 60,
+    "category": "Demo",
+    "hidden": false,
+    "check": "http",
+    "target": "https://example.com/",
+    "method": "GET",
+    "timeout_ms": 10000,
+    "expect": "custom-eval",
+    "expect_status": 200,
+    "assertion": {
+      "kind": "json_string_status",
+      "statuses": {
+        "ok": "operational"
+      },
+      "path": [
+        "status"
+      ]
+    }
+  },
+  {
+    "name": "Service 21",
+    "tag": "svc-21",
+    "type": "group",
+    "interval_s": 60,
+    "category": "Demo",
+    "hidden": false,
+    "check": "group-rollup",
+    "members": []
+  },
+  {
+    "name": "Service 22",
+    "tag": "svc-22",
+    "type": "api",
+    "interval_s": 60,
+    "category": "Demo",
+    "hidden": false,
+    "check": "http",
+    "target": "https://example.com/",
+    "method": "GET",
+    "timeout_ms": 5000,
+    "expect": "custom-eval",
+    "expect_status": 200,
+    "assertion": {
+      "kind": "json_equals",
+      "value": "ok",
+      "path": [
+        "status"
+      ]
+    }
+  },
+  {
+    "name": "Service 23",
+    "tag": "svc-23",
+    "type": "dns",
+    "interval_s": 300,
+    "category": "Demo",
+    "hidden": false,
+    "check": "dns",
+    "target": "example.com",
+    "record": "A",
+    "expect_values": [
+      "192.0.2.2"
+    ],
+    "nameserver": "192.0.2.1"
+  },
+  {
+    "name": "Service 24",
+    "tag": "svc-24",
+    "type": "tcp",
+    "interval_s": 120,
+    "category": "Demo",
+    "hidden": false,
+    "check": "tcp",
+    "target": "example.com:443",
+    "timeout_ms": 5000,
+    "expect": "connect-ok"
+  },
+  {
+    "name": "Service 25",
+    "tag": "svc-25",
+    "type": "ssl",
+    "interval_s": 3600,
+    "category": "Demo",
+    "hidden": false,
+    "check": "tls-cert",
+    "target": "example.com:443",
+    "expect": "degraded<336h down<168h remaining"
+  },
+  {
+    "name": "Service 26",
+    "tag": "svc-26",
+    "type": "api",
+    "interval_s": 60,
+    "category": "Demo",
+    "hidden": false,
+    "check": "http",
+    "target": "https://example.com/",
+    "method": "GET",
+    "timeout_ms": 5000,
+    "expect": "custom-eval",
+    "expect_status": 200,
+    "assertion": {
+      "kind": "json_equals",
+      "value": "ok",
+      "path": [
+        "status"
+      ]
+    }
+  },
+  {
+    "name": "Service 27",
+    "tag": "svc-27",
+    "type": "dns",
+    "interval_s": 300,
+    "category": "Demo",
+    "hidden": false,
+    "check": "dns",
+    "target": "example.com",
+    "record": "A",
+    "expect_values": [
+      "192.0.2.2"
+    ],
+    "nameserver": "192.0.2.1"
+  },
+  {
+    "name": "Service 28",
+    "tag": "svc-28",
+    "type": "api",
+    "interval_s": 60,
+    "category": "Demo",
+    "hidden": false,
+    "check": "http",
+    "target": "https://example.com/",
+    "method": "GET",
+    "timeout_ms": 5000,
+    "expect": "custom-eval",
+    "expect_status": 200,
+    "assertion": {
+      "kind": "body_contains",
+      "value": "ok"
+    }
+  },
+  {
+    "name": "Service 29",
+    "tag": "svc-29",
+    "type": "tcp",
+    "interval_s": 120,
+    "category": "Demo",
+    "hidden": false,
+    "check": "tcp",
+    "target": "example.com:443",
+    "timeout_ms": 5000,
+    "expect": "connect-ok"
+  },
+  {
+    "name": "Service 30",
+    "tag": "svc-30",
+    "type": "ssl",
+    "interval_s": 3600,
+    "category": "Demo",
+    "hidden": false,
+    "check": "tls-cert",
+    "target": "example.com:443",
+    "expect": "degraded<336h down<168h remaining"
+  }
+]

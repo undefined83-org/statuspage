@@ -1,0 +1,44 @@
+# Rust
+/target/
+**/target/
+*.rs.bk
+
+# Env
+.env
+.env.local
+.env.*.local
+
+# Editor / OS
+.idea/
+.vscode/
+.DS_Store
+*.swp
+*.swo
+
+# Logs / coverage
+*.log
+*.prof
+coverage*.lcov
+
+# Node / SvelteKit (admin/)
+node_modules/
+.svelte-kit/
+admin/build/
+admin/.svelte-kit/
+admin/playwright-report/
+admin/test-results/
+web/playwright-report/
+web/test-results/
+
+# Docker / build scratch
+/dist/
+/bin/
+
+# Bash-sandbox accidents (FUSE bindfs occasionally blocks unlink)
+*.dead
+.git/*.dead
+.git/index.lock.dead*
+web/build/
+
+.codegraph/
+/vendor/auth/dist/

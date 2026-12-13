@@ -1,0 +1,139 @@
+---
+title: Quickstart
+description: "Run the status page on a laptop, watch probes set component status, and post an incident."
+sidebar:
+  order: 2
+---
+
+import { CardGrid, LinkCard, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+
+This runs the demo page on your machine. The probes set each component's status from real
+checks, and an incident posted through the admin API appears on the page.
+
+## Before you start
+
+- A checkout of `web-dev/status-page` on branch `ts/service`.
+- **Node 22 or newer** and **PostgreSQL 16** (a local server, or Docker to run one).
+- Or, for the image route: Docker only.
+- Free ports 8080 (web), 8082 (service health, loopback) and the Postgres port you pick.
+
+## Steps
+
+<Steps>
+
+1. **Start PostgreSQL 16 with an empty database.**
+
+   ```sh
+   docker run -d --name sp-pg -p 5432:5432 -e POSTGRES_USER=status \
+     -e POSTGRES_PASSWORD=status -e POSTGRES_DB=status postgres:16-alpine
+   export PGPASSWORD=status  # read by node-postgres and psql
+   export DATABASE_URL=postgres://status@127.0.0.1:5432/status
+   ```
+
+   Any PostgreSQL 16 works; set `DATABASE_URL` to it.
+
+2. **Build and migrate.** Pick the route you want to run.
+
+   <Tabs syncKey="run">
+     <TabItem label="Checkout (Node)">
+       ```sh
+       npm ci --ignore-scripts
+       npm run build --workspace admin
+       npm run build --workspace web
+       node --experimental-strip-types service/src/entrypoint.ts migrate
+       npm run status-admin -w core --silent -- migrate status
+       ```
+       You should see the migration list ending in
+       `this binary embeds up to 18; revert floor is 5`.
+     </TabItem>
+     <TabItem label="Image (Docker)">
+       ```sh
+       docker build -t status-page:local .
+       docker network create sp && docker network connect sp sp-pg
+       export DB=postgres://status@sp-pg:5432/status
+       docker run --rm --network sp -e DATABASE_URL=$DB -e PGPASSWORD status-page:local migrate
+       ```
+       The command exits 0. This is the sequence CI's `public:browser` job runs against the
+       released image (`scripts/ci-acceptance.sh`).
+     </TabItem>
+   </Tabs>
+
+3. **Load the demo page.** `db/seed.sql` creates the page `demo` with four components and
+   one source of each kind (HTTP, TCP, TLS, DNS).
+
+   ```sh
+   psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f db/seed.sql
+   ```
+
+4. **Start the web process.**
+
+   <Tabs syncKey="run">
+     <TabItem label="Checkout (Node)">
+       ```sh
+       PORT=8080 STATUS_PAGE_PUBLIC_URL=http://localhost:8080 \
+       STATUS_PAGE_ADMIN_TOKEN=local-dev-token ADMIN_DIR=admin/build \
+         node --experimental-strip-types service/src/entrypoint.ts web
+       ```
+     </TabItem>
+     <TabItem label="Image (Docker)">
+       ```sh
+       docker run -d --name sp-web --network sp -p 8080:8080 -e DATABASE_URL=$DB \
+         -e STATUS_PAGE_PUBLIC_URL=http://localhost:8080 \
+         -e STATUS_PAGE_ADMIN_TOKEN=local-dev-token status-page:local
+       ```
+     </TabItem>
+   </Tabs>
+
+   You should see `status-page HTTP listening on 0.0.0.0:8080`, and
+   `curl localhost:8080/readyz` prints `ready`. Open `http://localhost:8080/demo`: every
+   component shows as unknown, because nothing has probed yet.
+
+5. **Start the background service** in a second terminal. Mail goes nowhere: test mode
+   only allows a loopback relay and reserved test domains.
+
+   ```sh
+   export STATUS_PAGE_PUBLIC_URL=http://localhost:8080 \
+     STATUS_PAGE_MAIL_FROM="Status <status@example.test>" \
+     STATUS_PAGE_SMTP_HOST=127.0.0.1 STATUS_PAGE_SMTP_PORT=1 STATUS_PAGE_SMTP_TLS=none \
+     STATUS_PAGE_MAIL_TEST_MODE=1 \
+     STATUS_PAGE_SUBSCRIBER_TOKEN_KEY_ENV=LOCAL_SUBSCRIBER_KEY \
+     LOCAL_SUBSCRIBER_KEY=local-subscriber-key-0123456789abcdef
+   node --experimental-strip-types service/src/entrypoint.ts service
+   ```
+
+   With the image, pass the same variables with `-e` to
+   `docker run -d --network sp -e DATABASE_URL=$DB … status-page:local service`.
+
+   You should see `status-page service: starting scheduler, probes and notifications`.
+   Within about 30 seconds the page updates without a reload: Website, TLS Certificate and
+   DNS Resolution turn operational, and Internal Service (a TCP check against a closed port)
+   turns to major outage.
+
+   ```sh
+   curl -s localhost:8080/demo/api/v2/status.json
+   # {"page":{…,"name":"Demo Co",…},"status":{"indicator":"critical","description":"Major System Outage"}}
+   ```
+
+6. **Post an incident.** Find the page id, then create an incident on it with the admin token
+   from step 4.
+
+   ```sh
+   curl -s -H "authorization: Bearer local-dev-token" localhost:8080/api/v1/pages
+   # [{"id":"<page-id>","slug":"demo","name":"Demo Co"}]
+   curl -s -X POST localhost:8080/api/v1/pages/<page-id>/incidents \
+     -H "authorization: Bearer local-dev-token" -H "content-type: application/json" \
+     -d '{"title":"Internal Service unreachable","body":"We are investigating.","impact":"major"}'
+   # {"id":"<incident-id>"}
+   ```
+
+   The incident appears at the top of `http://localhost:8080/demo`.
+
+</Steps>
+
+## Next steps
+
+<CardGrid>
+	<LinkCard title="Key concepts" description="Pages, components, sources, statuses, incidents and tokens." href="/getting-started/key-concepts/" />
+	<LinkCard title="Add a monitored component" description="Give a component its own probe and watch it change status." href="/using/add-a-monitored-component/" />
+	<LinkCard title="Overview" description="How the pieces fit together and where they run in production." href="/getting-started/overview/" />
+</CardGrid>

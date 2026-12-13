@@ -1,0 +1,90 @@
+---
+title: Overview
+description: "What the status page is, how it fits together, how a change reaches production, and what to check when it breaks."
+sidebar:
+  order: 1
+  badge:
+    text: Start here
+    variant: tip
+---
+
+import { CardGrid, LinkCard } from '@astrojs/starlight/components';
+
+## What it does
+
+Status Page is the in-house replacement for Atlassian Statuspage (and for Kener, which ran
+before it). It publishes the **undefined83** status page at `https://status.undefined83.org`.
+It probes our services on a schedule and sets each component's status from the results;
+operators and agents post incidents and maintenance windows on top of that. Visitors read the
+page, its uptime history and its JSON and RSS feeds; agents such as NextAO read and write
+incidents through a page-scoped API. It exists so the status page runs on our own
+infrastructure and covers what Kener could not (page-scoped maintenance, imports, an
+incident API).
+
+:::note[Which code is live]
+Production is built from the branch **`ts/service`** (TypeScript). The `main` branch is the
+retired Rust lineage; `ts/service` holds no Rust code.
+:::
+
+## The big picture
+
+```mermaid
+flowchart LR
+    visitor([Visitor]) -->|HTTPS: page, /api/v2, feeds, SSE| web
+    operator([Operator]) -->|OIDC sign-in, /admin, /api/v1| web
+    agent([NextAO and other agents]) -->|Bearer token, /api/nextao/v1| web
+    oidc[OIDC provider] -.->|sign-in| web
+    web[web<br/>SvelteKit public page, admin UI,<br/>admin REST, incident API] -->|SQL, LISTEN page_events| db[(PostgreSQL<br/>CloudNativePG)]
+    service[service<br/>scheduler, probes, reconciler,<br/>mail dispatch] -->|SQL, NOTIFY page_events| db
+    service -->|HTTP, TCP, TLS, DNS checks| targets[Monitored services<br/>and contabo-status.com]
+    service -->|SMTP, test mode today| smtp[Mail relay]
+```
+
+Both processes run from **one image**. `web` serves everything over HTTP; `service` does all
+background work. They share nothing but the database: when the service changes a component's
+status it sends `pg_notify('page_events', …)`, and the web process pushes that to open pages
+over server-sent events.
+
+## Components
+
+| Component | What it does | Why it exists | Where it runs |
+|---|---|---|---|
+| `web` (image command `web`) | Public page (`/`, `/history`, `/uptime`, incident and maintenance pages), public JSON (`/api/v2/*.json`) and feeds, live updates (`/sse/page/<slug>`), the admin UI (`/admin`), admin REST (`/api/v1`), OIDC sign-in (`/auth/*`), subscriber links, and the incident API for agents (`/api/nextao/v1`) | Everything a visitor, operator or agent touches | Namespace `status-page`, Deployment `status-page-web`, Service port 8080 |
+| `service` (image command `service`) | Enqueues due checks every 5 s, runs HTTP/TCP/TLS/DNS probes, records results, reconciles component status, sends subscriber mail from the outbox | Status must change without anyone clicking; mail must not block a request | Namespace `status-page`, Deployment `status-page-service` |
+| `migrate` init containers (image command `migrate`) | Apply pending SQL migrations from `db/migrations`, then exit | A release's schema is in place before its writers start | Init container of both Deployments |
+| PostgreSQL | All state: pages, components, sources, check history, daily rollups, incidents, maintenance, tokens, subscribers, outbox, audit log | Single source of truth; also the event bus (`LISTEN/NOTIFY`) | CloudNativePG cluster in namespace `status-page` |
+| Database backups | Scheduled CloudNativePG backup and a daily logical `pg_dump` | Restore after data loss or a bad migration | Same namespace, owned by `infra/apps-gitops` |
+| `status-admin` CLI (image command `status-admin`) | Tokens, admin grants, migration status and revert, Kener imports | Headless administration and recovery | Run on demand inside a pod |
+
+## How a change reaches production
+
+```mermaid
+flowchart TD
+    mr[Merge request into ts/service] -->|CI: core, service, web-api, docs, secret detection| ci[Pipeline green, MR reviewed]
+    ci -->|build:image| image[Image pushed to the project registry as :commit-sha]
+    image -->|trivy:image:release, public:browser run the same image| checked[Image scanned and acceptance-tested]
+    checked -->|promotion schedule pins the digest| gitops[infra/apps-gitops status-page/ manifests]
+    gitops -->|Flux applies| rollout[migrate init containers, then web and service roll out]
+    rollout -->|/readyz 200, page and source freshness current| live([Verified live at status.undefined83.org])
+```
+
+CI only builds, tests and pushes the image; it never deploys. `@devops` owns the GitOps
+manifests and the digest bump. Details: [Deployment](/operations/deployment/) and
+[Releases](/operations/releases/).
+
+## When it breaks
+
+| Symptom | First thing to check |
+|---|---|
+| The page does not load or returns 503 | `GET /readyz` on the web pod (database reachable?) and the web pod's status. See [Troubleshooting](/operations/troubleshooting/#the-page-does-not-load). |
+| The page loads but statuses stop changing ("data current through" is old) | The service pod: is it running and does its health check pass? See [Troubleshooting](/operations/troubleshooting/#statuses-stop-changing). |
+| A component shows down but the service is fine | The latest check result's `detail` for that source (bad config, bad assertion, timeout). See [Troubleshooting](/operations/troubleshooting/#a-component-shows-down-but-the-service-works). |
+| A pod crash-loops right after a release | The `migrate` init container's log. See [Troubleshooting](/operations/troubleshooting/#pods-crash-loop-after-a-release). |
+
+## Next steps
+
+<CardGrid>
+	<LinkCard title="Quickstart" description="Run the page on a laptop and watch probes change a status." href="/getting-started/quickstart/" />
+	<LinkCard title="Key concepts" description="Pages, components, sources, incidents, maintenance and tokens." href="/getting-started/key-concepts/" />
+	<LinkCard title="Architecture" description="The components in more depth, with the decisions behind them." href="/developer/architecture/" />
+</CardGrid>

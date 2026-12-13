@@ -1,0 +1,21 @@
+{
+  "name": "@status-page/service",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node --experimental-strip-types src/main.ts",
+    "test": "vitest run",
+    "check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@status-page/core": "*",
+    "nodemailer": "^10.6.0",
+    "pg-boss": "^12.41.0",
+    "pino": "^10.4.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.5.0",
+    "vitest": "^3.2.7"
+  }
+}

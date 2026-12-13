@@ -1,0 +1,4 @@
+# Migration files land here (STATUS-2 onwards).
+#
+# Naming: 0001_core.sql / 0001_core.down.sql, 0002_*.sql, etc.
+# Every per-page entity carries page_id from day one (Kener leak fix).

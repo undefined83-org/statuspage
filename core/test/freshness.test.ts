@@ -1,0 +1,14 @@
+import {it,expect} from 'vitest';
+import {verdict,horizon_seconds,Freshness,type ComponentObservation} from '../src/freshness.ts';
+const now=new Date(1_770_000_000_000);
+const observed=(age:number,interval_seconds=60):ComponentObservation=>({component_id:'c',latest_observed_at:new Date(+now-age*1000),interval_seconds});
+const blind=(interval_seconds=60):ComponentObservation=>({component_id:'c',latest_observed_at:null,interval_seconds});
+it('nothing probe-driven is unknown but not incomplete',()=>{expect(verdict([],now)).toEqual({data_current_through:null,freshness:'unknown',observations_incomplete:false,active_components:0,unobserved_components:0});});
+it('one unobserved component withholds the timestamp entirely',()=>{expect(verdict([observed(10),observed(20),blind()],now)).toEqual({data_current_through:null,freshness:'unknown',observations_incomplete:true,active_components:3,unobserved_components:1});});
+it('current reports oldest observation, never newest',()=>{const old=observed(90),fresh=observed(5);const v=verdict([fresh,observed(45),old],now);expect(v.freshness).toBe('current');expect(v.data_current_through).toEqual(old.latest_observed_at);expect(v.data_current_through).not.toEqual(fresh.latest_observed_at);});
+it('one stale component makes page stale and retains complete timestamp',()=>{const v=verdict([observed(1),observed(3600)],now);expect(v.freshness).toBe('stale');expect(v.data_current_through).not.toBeNull();expect(v.observations_incomplete).toBe(false);});
+it('horizon is per component',()=>{expect(verdict([observed(600,60)],now).freshness).toBe('stale');expect(verdict([observed(600,600)],now).freshness).toBe('current');});
+it('floor protects short intervals; boundary uses whole seconds and strict greater-than',()=>{expect(horizon_seconds(5)).toBe(60);expect(horizon_seconds(60)).toBe(180);expect(verdict([observed(30,5)],now).freshness).toBe('current');expect(verdict([observed(180.999)],now).freshness).toBe('current');expect(verdict([observed(181)],now).freshness).toBe('stale');});
+it('future observations are not stale',()=>{expect(verdict([observed(-30)],now).freshness).toBe('current');});
+it('incomplete outranks stale',()=>{const v=verdict([observed(99999),blind()],now);expect(v.freshness).toBe('unknown');expect(v.data_current_through).toBeNull();expect(v.observations_incomplete).toBe(true);});
+it('freshness strings retain vocabulary',()=>{expect(Object.values(Freshness)).toEqual(['current','stale','unknown']);});

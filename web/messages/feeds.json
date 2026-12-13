@@ -1,0 +1,9 @@
+{
+  "follow": "Get updates",
+  "hint": "Add a feed to your reader to follow incident updates.",
+  "rss": "RSS feed",
+  "atom": "Atom feed",
+  "copy": "Copy RSS link",
+  "copied": "Copied",
+  "manual": "Copy this feed address"
+}

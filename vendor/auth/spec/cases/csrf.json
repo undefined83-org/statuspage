@@ -1,0 +1,23 @@
+{
+  "description": "isSameOrigin(request, publicUrl) must return `expected`.",
+  "publicUrl": "https://app.undefined83.org",
+  "cases": [
+    { "method": "GET", "headers": {}, "expected": true },
+    { "method": "HEAD", "headers": { "origin": "https://evil.example" }, "expected": true },
+    { "method": "POST", "headers": { "origin": "https://app.undefined83.org" }, "expected": true },
+    { "method": "POST", "headers": { "origin": "https://evil.example" }, "expected": false },
+    { "method": "POST", "headers": { "origin": "https://other.undefined83.org" }, "expected": false },
+    { "method": "POST", "headers": { "origin": "http://app.undefined83.org" }, "expected": false },
+    { "method": "POST", "headers": { "origin": "null" }, "expected": false },
+    { "method": "POST", "headers": { "origin": "null", "sec-fetch-site": "same-origin" }, "expected": true },
+    { "method": "POST", "headers": { "origin": "null", "sec-fetch-site": "cross-site" }, "expected": false },
+    { "method": "POST", "headers": { "origin": "null", "sec-fetch-site": "same-site" }, "expected": false },
+    { "method": "POST", "headers": { "origin": "null", "sec-fetch-site": "none" }, "expected": false },
+    { "method": "POST", "headers": {}, "expected": false },
+    { "method": "POST", "headers": { "sec-fetch-site": "same-origin" }, "expected": true },
+    { "method": "POST", "headers": { "sec-fetch-site": "same-site" }, "expected": false },
+    { "method": "POST", "headers": { "host": "app.undefined83.org" }, "expected": false },
+    { "method": "DELETE", "headers": { "origin": "https://app.undefined83.org" }, "expected": true },
+    { "method": "PUT", "headers": { "origin": "https://evil.example", "sec-fetch-site": "same-origin" }, "expected": false }
+  ]
+}

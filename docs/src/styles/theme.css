@@ -1,0 +1,25 @@
+/* theme.css — the status page's brand overrides for the shared token contract.
+ *
+ * Copied from the template's styles/theme.css and filled with the values the public
+ * page uses in public/static/status.css, so the docs wear the same brand. Load order:
+ * semantic.css first, then this file. Override only what differs from semantic.css. */
+
+:root {
+	--color-accent: #2f6fdb;
+	--color-accent-contrast: #ffffff;
+	--color-accent-soft: rgba(47, 111, 219, 0.1);
+	--color-accent-line: rgba(47, 111, 219, 0.3);
+	--color-link: #2f6fdb;
+}
+
+[data-theme='dark'] {
+	--color-bg: #0e1116;
+	--color-surface: #171b22;
+	--color-surface-2: #1e232b;
+	--color-border: #242a33;
+	--color-hairline: #1e232b;
+	--color-text: #e8ebf0;
+	--color-text-muted: #9aa3b2;
+	--color-text-subtle: #6b7484;
+	--color-link: #8ea2f0;
+}

@@ -1,0 +1,153 @@
+{
+  "description": "safeReturnTo(input, { publicUrl, exclude }) must return `expected` (null = refused). Shared by the SDK and every product's conformance test.",
+  "publicUrl": "https://app.undefined83.org",
+  "exclude": [
+    "/auth"
+  ],
+  "cases": [
+    {
+      "input": "/",
+      "expected": "/"
+    },
+    {
+      "input": "/projects/42",
+      "expected": "/projects/42"
+    },
+    {
+      "input": "/projects/42?tab=files&x=1",
+      "expected": "/projects/42?tab=files&x=1"
+    },
+    {
+      "input": "/p/a%20b",
+      "expected": "/p/a%20b"
+    },
+    {
+      "input": "/a/../b",
+      "expected": "/b"
+    },
+    {
+      "input": "",
+      "expected": null
+    },
+    {
+      "input": "projects",
+      "expected": null
+    },
+    {
+      "input": "//evil.example",
+      "expected": null
+    },
+    {
+      "input": "//evil.example/path",
+      "expected": null
+    },
+    {
+      "input": "/\\evil.example",
+      "expected": null
+    },
+    {
+      "input": "\\\\evil.example",
+      "expected": null
+    },
+    {
+      "input": "https://evil.example/",
+      "expected": null
+    },
+    {
+      "input": "https://app.undefined83.org/x",
+      "expected": null
+    },
+    {
+      "input": "javascript:alert(1)",
+      "expected": null
+    },
+    {
+      "input": "/%2f%2fevil.example",
+      "expected": "/%2f%2fevil.example"
+    },
+    {
+      "input": "/%2F%2Fevil.example",
+      "expected": "/%2F%2Fevil.example"
+    },
+    {
+      "input": "/%5cevil.example",
+      "expected": "/%5cevil.example"
+    },
+    {
+      "input": "/x%0d%0aSet-Cookie:a=b",
+      "expected": null
+    },
+    {
+      "input": "/x%00",
+      "expected": null
+    },
+    {
+      "input": "/x%7f",
+      "expected": null
+    },
+    {
+      "input": "/x\r\nLocation: https://evil.example",
+      "expected": null
+    },
+    {
+      "input": "/x y",
+      "expected": null
+    },
+    {
+      "input": "/x\ty",
+      "expected": null
+    },
+    {
+      "input": "/x#frag",
+      "expected": null
+    },
+    {
+      "input": "/auth",
+      "expected": null
+    },
+    {
+      "input": "/auth/callback?code=1",
+      "expected": null
+    },
+    {
+      "input": "/authors",
+      "expected": "/authors"
+    },
+    {
+      "input": "/ünïcode",
+      "expected": null
+    },
+    {
+      "input": "/design%23notes",
+      "expected": "/design%23notes"
+    },
+    {
+      "input": "/design?mark=%23",
+      "expected": "/design?mark=%23"
+    },
+    {
+      "input": "/%252f%252fevil.example",
+      "expected": "/%252f%252fevil.example"
+    },
+    {
+      "input": "/..//evil.example",
+      "expected": null
+    },
+    {
+      "input": "/a/..//evil.example",
+      "expected": null
+    },
+    {
+      "input": "/\\/evil.example",
+      "expected": null
+    },
+    {
+      "input": "/\t/evil.example",
+      "expected": null
+    },
+    {
+      "input": "/\n/evil.example",
+      "expected": null
+    }
+  ]
+}
