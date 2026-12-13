@@ -1,3 +1,4 @@
+import { classicHome } from "../classic";
 import { publicMetrics } from "./public-metrics";
 import { uptime_view } from './uptime';
 import { history_view } from "$lib/server/history";
@@ -39,6 +40,7 @@ async function shell(slug: string): Promise<[string, Shell]> {
 export async function load_page(slug: string, url?:URL) {
   const [id, s] = await shell(slug);
   return {
+    ...(classicHome(import.meta.env.MODE, url) ? {classic:true} : {}),
     shell: s,
     charts: await publicMetrics(database(), id),
     watch: url?.searchParams.has("watch") ? {type:url.searchParams.get("watch")==="all"?"page":"components",ids:url.searchParams.getAll("component_ids")} : null,

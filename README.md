@@ -19,6 +19,15 @@ docker compose up --build
 Open [the local demo](http://localhost:8080/demo). The demo uses a local
 PostgreSQL database and test mail settings. Do not use its defaults in production.
 
+## Choose an edition
+
+Custom is the default build. For a standalone Classic installation, use
+`STATUSPAGE_EDITION=classic docker compose -p statuspage-classic up --build`
+and open `http://localhost:8080/demo`. The project name gives Classic its own
+database volume. Run one local example at a time because both use port 8080.
+The Classic build opens every page in Classic by default. Choose **Custom view**
+to see the same incident history in Custom.
+
 ## Build from source
 
 Use Node 22.13 or later and PostgreSQL 16. No private npm registry is needed.

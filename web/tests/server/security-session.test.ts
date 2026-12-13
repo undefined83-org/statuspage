@@ -91,18 +91,24 @@ describe("trusted_proxy.rs and security.rs parity", () => {
     expect(await limits.check("/", "203.0.113.9", null)).toBe(0);
   });
   it("destroys a connection whose reply is lost, and returns one that arrives late unused", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const released: unknown[] = [];
     const client = { query: () => new Promise(() => {}), release: (destroy?: boolean) => released.push(destroy) };
     const lost = new RateLimits(() => ({ connect: async () => client }) as never, 50);
-    expect(await lost.check("/api/v1/pages", "203.0.113.50", null)).toBe(0);
+    const pendingQuery = lost.check("/api/v1/pages", "203.0.113.50", null);
+    await vi.advanceTimersByTimeAsync(50);
+    expect(await pendingQuery).toBe(0);
     expect(released).toEqual([true]);
     released.length = 0;
     const slow = new RateLimits(
       () => ({ connect: () => new Promise((r) => setTimeout(() => r(client), 100)) }) as never,
       50,
     );
-    expect(await slow.check("/api/v1/pages", "203.0.113.51", null)).toBe(0);
-    await new Promise((r) => setTimeout(r, 120));
+    const pendingConnection = slow.check("/api/v1/pages", "203.0.113.51", null);
+    await vi.advanceTimersByTimeAsync(50);
+    expect(await pendingConnection).toBe(0);
+    expect(released).toEqual([]);
+    await vi.advanceTimersByTimeAsync(50);
     expect(released).toEqual([undefined]);
   });
   it("keeps admin and subscribe limits in memory when Postgres is down", async () => {

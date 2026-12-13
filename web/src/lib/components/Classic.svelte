@@ -36,14 +36,14 @@
 <div class="classic">
   <header>
     <div class="inner">
-      <a class="word" href="/versions/classic">
+      <a class="word" href={shell.base || "/versions/classic"}>
         <svg width="35" height="36" viewBox="0 0 36 36" aria-hidden="true">
           <path d="M3 12Q18 0 33 12" stroke="currentColor" stroke-width="6" fill="none"/>
           <circle cx="18" cy="22" r="9" fill="currentColor"/>
         </svg>
         {m.brand}
       </a>
-      <a class="report" href="mailto:hello@undefined83.com">{m.report}</a>
+      {#if import.meta.env.MODE !== "classic"}<a class="report" href="mailto:hello@undefined83.com">{m.report}</a>{/if}
       <details bind:this={menu}>
         <summary class="ds-btn">{m.subscribe}</summary>
         <div class="options ds-card">
@@ -97,7 +97,7 @@
     {/each}
     <Charts {charts}/>
     <PastIncidents past={view.past} base={shell.base}/>
-    <footer>{shell.name} · <a href={shell.home}>{m.custom}</a></footer>
+    <footer>{shell.name} · <a href={import.meta.env.MODE === "classic" ? shell.home + "?view=custom" : shell.home}>{m.custom}</a></footer>
   </main>
 </div>
 

@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "vite dev",
     "build": "vite build && node scripts/build-http.mjs && node scripts/build-embed.mjs",
+    "build:classic": "vite build --mode classic && node scripts/build-http.mjs && node scripts/build-embed.mjs",
     "preview": "vite preview",
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
     "start": "node build/index-http.js",

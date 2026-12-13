@@ -55,3 +55,15 @@ data. Expand them to read each component's percentage.
 
 **Subscribe to Updates** links to the RSS and Atom feeds and offers email only
 when enabled. **Custom view** returns to the default page.
+
+## Standalone Classic edition
+
+Build with `npm run build:classic -w web` instead of `npm run build -w web`, or
+pass `--build-arg STATUSPAGE_EDITION=classic` to the Docker build. Both editions
+include the same administration tools, probe worker, event stream and APIs.
+The Classic build selects Classic for all page slugs, even without a root slug.
+Add `?view=custom` to a page address to open Custom. The hosted contact link
+is omitted from the standalone Classic build.
+
+Use separate databases and public URLs for installations with independent
+incident histories. Switching the build alone keeps the existing data.
