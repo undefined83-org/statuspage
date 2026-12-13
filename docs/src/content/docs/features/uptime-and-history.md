@@ -40,3 +40,18 @@ old ones).
 A component checked every 60 s that had 20 minutes of `major_outage` and 50 minutes of
 `partial_outage` in a fully observed 30-day month: downtime = 20 + 0.3 × 50 = 35 minutes of
 43,200, so uptime is 99.91 %, which meets 99.9 % and misses 99.95 %.
+
+## Statuspage Classic
+
+Open `/versions/classic` on the public host to use the Classic interface.
+The custom interface remains at `/`. The two frontends share the same public
+components, live events, maintenance, incident history and published metrics.
+
+Select a service group to see its component histories. Each bar represents
+the worst reported status for that UTC day. Missing observations are marked
+unknown unless another component has a known problem. A group with one
+component shows its uptime. Larger groups report the number of days with
+data. Expand them to read each component's percentage.
+
+**Subscribe to Updates** links to the RSS and Atom feeds and offers email only
+when enabled. **Custom view** returns to the default page.

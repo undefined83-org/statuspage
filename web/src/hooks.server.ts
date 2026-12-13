@@ -151,6 +151,8 @@ export const handle: Handle = async ({ event, resolve }) => {
     else if (
       path === "/" ||
       path === "/__data.json" ||
+      path === "/versions/classic" ||
+      path === "/versions/classic/__data.json" ||
       path === "/uptime" ||
       path === "/uptime/__data.json" ||
       path === "/history" ||

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Classic from '$lib/components/Classic.svelte';
   import Charts from '$lib/components/Charts.svelte';
   import type { PublicMetric } from '$lib/public-metric';
   import { untrack } from 'svelte';
@@ -16,7 +17,7 @@
   import ScheduledMaintenance from '$lib/components/ScheduledMaintenance.svelte';
   import PastIncidents from '$lib/components/PastIncidents.svelte';
 
-  let { data }: { data: { charts: PublicMetric[]; view: PageView; shell: ShellData;watch?:{type:string;ids:string[]}|null } } = $props();
+  let { data }: { data: { classic?: boolean; charts: PublicMetric[]; view: PageView; shell: ShellData;watch?:{type:string;ids:string[]}|null } } = $props();
 
   /**
    * THE SERVER LOAD IS THE BASE; live frames are an overlay on top of it.
@@ -135,6 +136,9 @@
   <title>Status — {view.page.company_name}</title>
 </svelte:head>
 
+{#if data.classic}
+  <Classic {view} {disconnected} shell={data.shell} charts={data.charts}/>
+{:else}
 <Shell shell={data.shell} current="current" subscribeLabel={watch?(watch.type==='page'?'Watching everything':'Choosing services'):'Subscribe'}>
   <!-- `hidden`, not a class: the warning must leave the accessibility tree too. -->
   <div class="live-state" id="live-state" role="status" aria-live="polite" hidden={!disconnected}>
@@ -225,3 +229,5 @@
   {/if}
   <PastIncidents past={view.past} base={data.shell.base} />
 </Shell>
+
+{/if}

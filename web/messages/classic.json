@@ -1,0 +1,23 @@
+{
+  "brand": "Statuspage",
+  "report": "Report a Problem",
+  "subscribe": "Subscribe to Updates",
+  "rss": "RSS feed",
+  "atom": "Atom feed",
+  "email": "Email updates",
+  "hint": "Add either feed to your reader.",
+  "window": "Uptime over the past 90 days.",
+  "uptime": "View historical uptime.",
+  "custom": "Custom view",
+  "skip": "Skip to content",
+  "offline": "Live updates are disconnected. Reload for current status.",
+  "unknown": "No data",
+  "operational": "Operational",
+  "degraded": "Degraded performance",
+  "major_outage": "Major outage",
+  "partial_outage": "Partial outage",
+  "today": "Today",
+  "ago": "90 days ago",
+  "percent": "% uptime",
+  "coverage": "days with data"
+}
