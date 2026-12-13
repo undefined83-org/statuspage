@@ -64,3 +64,10 @@ The CloudNativePG cluster has a daily scheduled backup, and a daily logical `pg_
 CronJob writes to a volume included in the cluster's filesystem backups. Both are defined in
 `infra/apps-gitops`, `status-page/`. Restore procedures are owned by `@devops`; this
 repository does not document them.
+
+### First-page ownership (0035)
+
+The first-page table records one page per creator separately from current owners.
+Reverting drops the table only when it is empty. When a self-service page
+exists, revert the application alone and leave the schema in place. Disable
+self-service first. Existing pages and owner roles stay available.

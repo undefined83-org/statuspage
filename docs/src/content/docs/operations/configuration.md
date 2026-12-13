@@ -56,3 +56,41 @@ pods. The full list is in the [Configuration reference](/reference/configuration
 
 `ADDRESS_HEADER` (web refuses to start: it would bypass the trusted-proxy check) and
 `STATUS_PAGE_OUTER_HTTP_SECURITY` (internal, set by the web listener itself).
+
+## Private readers
+
+For a dedicated internal site, configure OIDC and the session key, then set
+`STATUS_PAGE_PRIVATE_VIEWERS` on the web process to a JSON array of OIDC subject
+IDs such as `["team-member-1","team-member-2"]`. Restart the web process after
+changes. An unset variable preserves public access. An empty or malformed list
+is a configuration error. Use a separate hostname and database for a private site.
+Disable public subscriptions and avoid sending private incident information to
+external channels. Keep shared edge caching off for this hostname.
+
+A signed-out browser is directed to sign in and returned to the requested page.
+Readers can see **all pages in that deployment**. This setting grants no admin
+permissions. Admins also need a listed subject to browse the reader site.
+JSON, live streams, subscription screens and feeds require the same signed-in
+browser. External readers and public embeds cannot use those private feeds.
+Existing management APIs and incident integrations keep their own authorization.
+Remove the setting and restart only when intentionally making the site public.
+
+## First page for signed-in teams
+
+`STATUS_PAGE_SELF_SERVICE` defaults to false. On a dedicated installation with a
+trusted OIDC issuer, set it to true on the web server and restart to allow each
+signed-in user to create one page through the API. Leave it off on shared
+production sites unless every member of the issuer may publish a page.
+
+A signed-in browser can POST JSON such as `{"slug":"team-one","name":"Team One"}`
+to `/api/v1/pages` from the same origin. A successful request returns 201 and
+the page ID. The creator becomes the page owner and can now open `/admin` to add
+components and publish incidents. The public URL is `/team-one`. Private reader
+settings still apply. The first release of this feature is API-only.
+
+Use 3–63 lowercase letters, digits or hyphens for the address. Start with a letter
+and finish with a letter or digit. The page name must be 1–100 characters.
+A duplicate address or a second page returns 409. Transferring ownership does not
+reset the limit. A global admin can delete a page to free the slot. Turning
+self-service off preserves pages and roles. No global administrator or probe
+configuration rights are granted.

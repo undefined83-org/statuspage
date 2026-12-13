@@ -8,7 +8,7 @@ import { require_same_origin } from "./csrf";
 /** Who is calling: a global admin, or a user whose pages come from admin_page_roles. */
 export type Principal = { actor: string; admin: boolean };
 
-export async function resolve_session(
+export async function resolve_identity(
   pool: Queryable,
   request: Request,
 ): Promise<{ status: number; actor?: string; admin?: boolean }> {
@@ -38,7 +38,12 @@ export async function resolve_session(
     return { status: 401 };
   }
   countSession(request, "session.valid");
-  if (user.is_admin) return { status: 200, actor: user.user_id, admin: true };
+  return { status: 200, actor: user.user_id, admin: user.is_admin };
+}
+export async function resolve_session(pool: Queryable, request: Request) {
+  const identity = await resolve_identity(pool, request);
+  if (!identity.actor || identity.admin) return identity;
+  const user = { user_id: identity.actor };
   // A user who is not a global admin gets in with a role on at least one page.
   const roles = await pool.query("SELECT 1 FROM admin_page_roles WHERE user_id=$1 LIMIT 1", [user.user_id]);
   return roles.rowCount ? { status: 200, actor: user.user_id, admin: false } : { status: 403 };

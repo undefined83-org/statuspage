@@ -14,6 +14,8 @@ import { staticRoute, versionAssets } from "$lib/server/static";
 import { RateLimits, securityHeaders } from "$lib/server/security";
 import { HttpError, apiError, retryable, text } from "$lib/server/http";
 import { schema_pending } from "@status-page/core/migrate";
+import { readers } from "$lib/server/config";
+import { privateResponse, readerRoute, viewerGate } from "$lib/server/private-readers";
 const limits = new RateLimits(database);
 const render = (
   event: Parameters<Handle>[0]["event"],
@@ -26,6 +28,7 @@ function cached(
   event: Parameters<Handle>[0]["event"],
   resolve: Parameters<Handle>[0]["resolve"],
 ) {
+  if (readers.STATUS_PAGE_PRIVATE_VIEWERS) return render(event, resolve);
   if (!listening && pageCache.ttl > 0) {
     listening = true;
     const rt = getRealtime();
@@ -84,6 +87,7 @@ export const handle: Handle = async ({ event, resolve }) => {
     integrationRoute =
       path === "/api/nextao/v1" || path.startsWith("/api/nextao/v1/");
   const publicRoute = public_route(path);
+  const viewers = readerRoute(path, !!publicRoute) ? readers.STATUS_PAGE_PRIVATE_VIEWERS : undefined;
   let response: Response;
   try {
     // Trust is established from the socket, never adapter-node ADDRESS_HEADER.
@@ -103,6 +107,13 @@ export const handle: Handle = async ({ event, resolve }) => {
         "rate_limited",
         { "retry-after": String(wait) },
       );
+    if (viewers) {
+      const document = !publicRoute && !path.startsWith("/sse/") &&
+        !path.startsWith("/api/") && !event.isDataRequest &&
+        (event.request.headers.get("accept") ?? "").includes("text/html");
+      const denied = await viewerGate(database(), event.request, viewers, document);
+      if (denied) return securityHeaders(privateResponse(denied));
+    }
     const moved = legacy(event.request.method, event.url);
     if (path === "/healthz" || path === "/readyz") {
       response = ["GET", "HEAD"].includes(event.request.method)
@@ -200,5 +211,5 @@ export const handle: Handle = async ({ event, resolve }) => {
       headers: response.headers,
     });
   }
-  return securityHeaders(response);
+  return securityHeaders(viewers ? privateResponse(response) : response);
 };

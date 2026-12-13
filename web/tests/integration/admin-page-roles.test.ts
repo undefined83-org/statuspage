@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { PageRole, PageRoleList } from "../../src/lib/contract/schemas";
 import { COOKIE_NAME, sign_value } from "../../src/lib/server/session";
 import { resolve_session } from "../../src/lib/server/auth";
+import { firstPage } from "../../src/lib/server/first-page";
 import { pageRoles } from "../../src/lib/server/page-roles";
 import { HttpError } from "../../src/lib/server/http";
 import { enabled, harness, scalar } from "./support";
@@ -19,6 +20,18 @@ describe.skipIf(!enabled)("per-page roles — PostgreSQL 16", () => {
     const cookie = `${COOKIE_NAME}=${sign_value({ sub: id, epoch: 0, exp: Math.floor(Date.now() / 1000) + 600 }, KEY)}`;
     return { cookie, origin: "https://status.example", "sec-fetch-site": "same-origin" };
   }
+
+  it("creates one owned page and rolls back the second address", async () => {
+    const headers = await user("new-member");
+    const request = new Request("https://status.example/api/v1/pages", {method:"POST",headers});
+    const create = (slug:string) => firstPage(h.db(),request,async()=>({slug,name:"Example"}));
+    const res = await create("first-address");
+    expect(res?.status).toBe(201);
+    const {id} = await res!.json();
+    expect(await scalar(h.db(),"SELECT role FROM admin_page_roles WHERE page_id=$1 AND user_id='new-member'",[id])).toBe("owner");
+    await expect(create("second-address")).rejects.toMatchObject({status:409});
+    expect(await scalar(h.db(),"SELECT count(*)::int FROM pages WHERE slug='second-address'")).toBe(0);
+  });
 
   it("lets a user with no role nowhere, and a user with one role into that page only", async () => {
     const a = await h.page(), b = await h.page();

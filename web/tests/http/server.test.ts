@@ -933,3 +933,19 @@ describe.skipIf(!enabled || !databaseEnabled)("schema readiness", () => {
     }
   });
 });
+
+it.runIf(enabled)("private reader deployment redirects documents and protects feeds, data and streams", async () => {
+  const app = await server(undefined, {STATUS_PAGE_PRIVATE_VIEWERS:'["reader"]'});
+  try {
+    const doc = await fetch(app.origin + "/demo/history", {headers:{accept:"text/html"},redirect:"manual"});
+    expect(doc.status).toBe(303);
+    expect(doc.headers.get("location")).toBe("/auth/login?return_to=%2Fdemo%2Fhistory");
+    for (const path of ["/demo/__data.json", "/api/v2/summary.json", "/demo/history.rss",
+      "/history.atom", "/versions/classic", "/sse/page/demo", "/api/v1/subscribe"]) {
+      const res = await fetch(app.origin + path, {redirect:"manual"});
+      expect(res.status,path).toBe(401);
+      expect(res.headers.get("cache-control")).toBe("private, no-store");
+    }
+    expect((await fetch(app.origin+"/healthz")).status).toBe(200);
+  } finally { await app.close(); }
+});

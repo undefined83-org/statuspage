@@ -3,6 +3,8 @@ import type { z } from "zod";
 import * as contract from "../contract/schemas";
 import { tx } from "./db";
 import { HttpError, body, json, text, uuid, required, one, notFound } from "./http";
+import { firstPage } from "./first-page";
+import { readers } from "./config";
 import { require_principal } from "./auth";
 import { authorize, listPages, pageRoles } from "./page-roles";
 import { metricAdmin } from "./metrics";
@@ -418,6 +420,10 @@ export async function admin(
         .flatMap((m) => (m === "GET" ? ["GET", "HEAD"] : [m]))
         .join(","),
     });
+  if (method === "POST" && path === "/pages" && readers.STATUS_PAGE_SELF_SERVICE) {
+    const created = await firstPage(db, request, () => legacy_body(request, path, method));
+    if (created) return created;
+  }
   const who = await require_principal(db, request),
     actor = who.actor,
     verb = method === "HEAD" ? "GET" : method;

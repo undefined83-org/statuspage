@@ -16,7 +16,7 @@ signs in gets in only through a role on a page, and sees only the pages they hav
 | `editor` | As viewer, and open and update incidents and postmortems, schedule and run maintenance, set a component's status and post metric data |
 | `owner` | As editor, and change the page's name, components, templates, metrics, subscribers, webhook and notifications, read its activity log, and give or remove roles on it |
 
-Only global admins create and delete pages, add probe sources to components (a probe makes the
+By default only global admins create pages. The [first-page setting](/operations/configuration/#first-page-for-signed-in-teams) permits one per signed-in user. Only global admins delete pages, add probe sources to components (a probe makes the
 worker connect from inside the cluster) and manage API keys.
 
 
