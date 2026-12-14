@@ -25,7 +25,7 @@ A new component on a page whose status is set by a scheduled check, with no one 
    page if it does not exist.
 
    ```sh
-   curl -s -X POST https://status.undefined83.org/api/v1/pages/<page-id>/components \
+   curl -s -X POST https://status.example.org/api/v1/pages/<page-id>/components \
      -H "authorization: Bearer <admin-token>" -H "content-type: application/json" \
      -d '{"name":"Status API","group":"Platform","description":"Public JSON API"}'
    # 201 {"id":"<component-id>"}
@@ -35,7 +35,7 @@ A new component on a page whose status is set by a scheduled check, with no one 
    reads a JSON status field with an [HTTP assertion](/features/http-assertions/).
 
    ```sh
-   curl -s -X POST https://status.undefined83.org/api/v1/components/<component-id>/sources \
+   curl -s -X POST https://status.example.org/api/v1/components/<component-id>/sources \
      -H "authorization: Bearer <admin-token>" -H "content-type: application/json" \
      -d '{"kind":"http","interval_seconds":60,"timeout_ms":5000,
           "config":{"url":"https://<service>/api/v2/status.json","expect_status":200,

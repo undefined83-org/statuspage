@@ -39,4 +39,4 @@ Probe results are not logged; they are rows in `component_checks_history`.
 ## Alerts
 
 None are defined in this repository. A useful external check is the public page itself
-from outside the cluster: `GET https://status.undefined83.org/readyz` and the freshness above.
+from outside the cluster: `GET https://status.example.org/readyz` and the freshness above.

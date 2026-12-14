@@ -21,7 +21,7 @@ you clear it.
    `major_outage`, `maintenance`.
 
    ```sh
-   curl -s -X POST https://status.undefined83.org/api/v1/components/<component-id>/status \
+   curl -s -X POST https://status.example.org/api/v1/components/<component-id>/status \
      -H "authorization: Bearer <admin-token>" -H "content-type: application/json" \
      -d '{"status":"maintenance"}'
    # {"status":"maintenance"}
@@ -33,7 +33,7 @@ you clear it.
    status they report.
 
    ```sh
-   curl -s -X POST https://status.undefined83.org/api/v1/components/<component-id>/status \
+   curl -s -X POST https://status.example.org/api/v1/components/<component-id>/status \
      -H "authorization: Bearer <admin-token>" -H "content-type: application/json" \
      -d '{"status":null}'
    # {"status":"major_outage"}

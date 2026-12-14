@@ -18,7 +18,7 @@ are listed in the [API reference](/reference/api/#incident-api-for-agents-v1).
 1. Mint one token per agent and page with `status-admin token create --scope incident:write
    --page <page>` (or `--scope read --page <page>` for a reader), optionally bound to a
    reporter. See [Post incidents from an agent](/using/post-incidents-from-an-agent/).
-2. Give the agent the base URL `https://status.undefined83.org`, the token and the page's
+2. Give the agent the base URL `https://status.example.org`, the token and the page's
    UUID.
 3. The agent sends `Authorization: Bearer <token>` and `X-Status-Page-Id: <page-uuid>` on
    every request, and `Idempotency-Key` on every POST.
@@ -29,7 +29,7 @@ are listed in the [API reference](/reference/api/#incident-api-for-agents-v1).
 |---|---|
 | Permissions | A page-bound `read` or `incident:write` token. The header never grants access; it must match the token's page |
 | Secrets | The token, held in the agent's own secret store; the status page keeps only its hash |
-| Network access | HTTPS to `status.undefined83.org` (plain HTTP is accepted only on loopback). Tokens in the URL (`?token=`, `?access_token=`) are rejected |
+| Network access | HTTPS to `status.example.org` (plain HTTP is accepted only on loopback). Tokens in the URL (`?token=`, `?access_token=`) are rejected |
 | Server settings | `STATUS_PAGE_PUBLIC_URL` (for `canonical_url`s), and `STATUS_PAGE_CURSOR_KEY` or `STATUS_PAGE_SESSION_KEY` for list pagination |
 
 Behaviour that matters to clients:

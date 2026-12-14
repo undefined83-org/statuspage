@@ -34,12 +34,12 @@ updates and withdraws incidents on one page, attributed to itself, without admin
    **once**. Store it in the agent's secret store; never in Git or a ticket. For a read-only
    agent use `--scope read --page <page>`.
 
-2. **Call the API** at `https://status.undefined83.org/api/nextao/v1`. Every request sends
+2. **Call the API** at `https://status.example.org/api/nextao/v1`. Every request sends
    the token and the page's UUID in `X-Status-Page-Id`; every POST also sends an
    `Idempotency-Key` (1–128 characters of `A-Z a-z 0-9 _ -`).
 
    ```sh
-   curl -s -X POST https://status.undefined83.org/api/nextao/v1/incidents \
+   curl -s -X POST https://status.example.org/api/nextao/v1/incidents \
      -H "authorization: Bearer <token>" -H "x-status-page-id: <page-uuid>" \
      -H "idempotency-key: sre-2026-11-21-001" -H "content-type: application/json" \
      -d '{"title":"Website slow","body":"Investigating elevated latency.",

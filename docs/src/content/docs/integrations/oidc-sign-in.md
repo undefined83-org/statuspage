@@ -16,7 +16,7 @@ page ([Page roles](/features/page-roles/)), get in.
 ## Set it up
 
 1. Register an OAuth application at the provider with scopes `openid profile email` and the
-   callback `https://status.undefined83.org/auth/callback`.
+   callback `https://status.example.org/auth/callback`.
 2. Set `STATUS_PAGE_OIDC_ISSUER`, `STATUS_PAGE_OIDC_CLIENT_ID`,
    `STATUS_PAGE_OIDC_CLIENT_SECRET` and `STATUS_PAGE_OIDC_REDIRECT_URI` on web, and
    `STATUS_PAGE_SESSION_KEY` (hex, at least 32 bytes). Endpoints default to

@@ -64,8 +64,8 @@ and `resync` (re-fetch everything). The web process listens on the database chan
 ## Example
 
 ```sh
-curl -s https://status.undefined83.org/api/v2/status.json
-# {"page":{"id":"…","name":"undefined83","url":"https://status.undefined83.org",…},
+curl -s https://status.example.org/api/v2/status.json
+# {"page":{"id":"…","name":"Example","url":"https://status.example.org",…},
 #  "status":{"indicator":"none","description":"All Systems Operational"}}
 ```
 
@@ -77,7 +77,7 @@ the slug only in the page attribute. The example uses the default page.
 
 ```html
 <script defer src="https://status.example.org/static/status-embed.js"></script>
-<u83-status page="https://status.example.org"></u83-status>
+<statuspage-notice page="https://status.example.org"></statuspage-notice>
 ```
 
 Allow the status host for scripts and connections in your site's content policy.

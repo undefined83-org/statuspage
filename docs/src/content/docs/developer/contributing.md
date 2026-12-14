@@ -7,15 +7,10 @@ sidebar:
 
 ## Branches and merge requests
 
-- Base work on **`ts/service`**, the production branch; merge requests target it. `main` is
-  the retired Rust lineage; do not target it.
-- Branch names follow `full-stack/<issue>-<topic>` (for example `full-stack/39-contabo`).
-- Commit messages are Conventional Commits with the issue number:
-  `fix(probe): … (#39)`, `feat(probe): …`, `test(core): …`, `docs: …`, `ci: …`.
+Base your branch on `main` and target `main` for changes to the standalone project.
+
 - Migrations: add the next number with both `.up.sql` and `.down.sql`, and say in the merge
   request what the down path keeps or refuses. Never edit a released migration file.
-- A release is handed to `@devops` as a commit and image digest; see
-  [Releases](/operations/releases/).
 
 ## Tests to run
 
@@ -71,7 +66,4 @@ change.
 
 Docs change in the same merge request as the behaviour they describe. A merge request that
 adds a component, endpoint, setting or failure mode updates the Overview, the Reference and
-Troubleshooting as needed. The docs live in `docs/` (the Markdown files already in `docs/`
-next to the site, such as `TS-PORT.md` and the ADRs, stay where they are). See
-`docs/README.md` to run the site locally; the `docs` CI job fails on build errors and broken
-links, and `pages` publishes the site from `ts/service`.
+Troubleshooting as needed. Run `npm ci` in `docs/`, then run `CI_PAGES_URL=https://docs.example.org npm run build` to validate internal links.

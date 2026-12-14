@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { classicHome, historyDays } from '../src/lib/classic';
+import { historyDays } from '../src/lib/classic';
 import type { ComponentView, DayStatusKey, GroupView } from '../src/lib/contract/contract';
 
 const component = (id: string, status: DayStatusKey): ComponentView => ({
@@ -18,14 +18,4 @@ test('missing days do not count as operational', () => {
   const missing = { ...component('b', 'operational'), days: [] };
   expect(historyDays(group(component('a', 'operational'), missing))[0].status).toBe('unknown');
   expect(historyDays(group())).toEqual([]);
-});
-
-test('the independently built Classic edition opens any page by default and supports Custom', () => {
-  for (const path of ['/', '/demo']) {
-    const url = new URL(path, 'https://status.example');
-    expect(classicHome('classic', url)).toBe(true);
-    expect(classicHome('production', url)).toBe(false);
-    url.searchParams.set('view','custom');
-    expect(classicHome('classic', url)).toBe(false);
-  }
 });

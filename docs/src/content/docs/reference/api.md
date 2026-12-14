@@ -24,7 +24,7 @@ Over the limit: `429` with `retry-after`, the seconds until the window ends.
 | `GET /healthz/auth` | `200` JSON sign-in counters and the build revision |
 
 ```sh
-curl https://status.undefined83.org/readyz
+curl https://status.example.org/readyz
 # ready
 ```
 
@@ -61,7 +61,7 @@ Component statuses: `operational`, `degraded_performance`, `partial_outage`,
 `{"error":"Source unavailable"}` when the database or `STATUS_PAGE_PUBLIC_URL` is missing.
 
 ```sh
-curl -s https://status.undefined83.org/api/v2/components.json
+curl -s https://status.example.org/api/v2/components.json
 ```
 
 ## Live updates
@@ -210,7 +210,7 @@ Recurrence errors are `400 <code>: <message>` with codes `rrule_empty`, `rrule_m
 `rrule_window_overlaps`, plus `rrule_kind_change` and `recurring_status`.
 
 ```sh
-curl -s -X POST https://status.undefined83.org/api/v1/pages/<page-id>/incidents \
+curl -s -X POST https://status.example.org/api/v1/pages/<page-id>/incidents \
   -H "authorization: Bearer <admin-token>" -H "content-type: application/json" \
   -d '{"title":"Git hosting slow","body":"Investigating.","impact":"minor"}'
 ```
@@ -272,6 +272,6 @@ The full contract, including observed incident times and freshness semantics, is
 `docs/incident-api-v1.md` in the repository.
 
 ```sh
-curl -s "https://status.undefined83.org/api/nextao/v1/incidents?limit=1" \
+curl -s "https://status.example.org/api/nextao/v1/incidents?limit=1" \
   -H "authorization: Bearer <token>" -H "x-status-page-id: <page-uuid>"
 ```

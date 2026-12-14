@@ -26,7 +26,7 @@ for re-imports and new pages.
 
    ```sh
    status-admin import-monitors docs/kener-inventory/kener_monitors_normalized.json \
-     --page-slug <slug> --page-name undefined83
+     --page-slug <slug> --page-name Example
    # imported into page '<slug>' (<page-id>): 24 components created, … flagged for manual eval verification
    ```
 

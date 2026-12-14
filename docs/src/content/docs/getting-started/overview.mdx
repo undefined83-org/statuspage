@@ -12,20 +12,10 @@ import { CardGrid, LinkCard } from '@astrojs/starlight/components';
 
 ## What it does
 
-Status Page is the in-house replacement for Atlassian Statuspage (and for Kener, which ran
-before it). It publishes the **undefined83** status page at `https://status.undefined83.org`.
-It probes our services on a schedule and sets each component's status from the results;
-operators and agents post incidents and maintenance windows on top of that. Visitors read the
-page, its uptime history and its JSON and RSS feeds; agents such as NextAO read and write
-incidents through a page-scoped API. It exists so the status page runs on our own
-infrastructure and covers what Kener could not (page-scoped maintenance, imports, an
-incident API).
+Statuspage monitors your services and publishes component health, incident updates and maintenance windows.
+Visitors can review uptime history or follow a feed. Operators can manage incidents from the dashboard or the page-scoped API.
 
 :::note[Which code is live]
-Production is built from the branch **`ts/service`** (TypeScript). The `main` branch is the
-retired Rust lineage; `ts/service` holds no Rust code.
-:::
-
 ## The big picture
 
 ```mermaid
@@ -56,21 +46,7 @@ over server-sent events.
 | Database backups | Scheduled CloudNativePG backup and a daily logical `pg_dump` | Restore after data loss or a bad migration | Same namespace, owned by `infra/apps-gitops` |
 | `status-admin` CLI (image command `status-admin`) | Tokens, admin grants, migration status and revert, Kener imports | Headless administration and recovery | Run on demand inside a pod |
 
-## How a change reaches production
-
-```mermaid
-flowchart TD
-    mr[Merge request into ts/service] -->|CI: core, service, web-api, docs, secret detection| ci[Pipeline green, MR reviewed]
-    ci -->|build:image| image[Image pushed to the project registry as :commit-sha]
-    image -->|trivy:image:release, public:browser run the same image| checked[Image scanned and acceptance-tested]
-    checked -->|promotion schedule pins the digest| gitops[infra/apps-gitops status-page/ manifests]
-    gitops -->|Flux applies| rollout[migrate init containers, then web and service roll out]
-    rollout -->|/readyz 200, page and source freshness current| live([Verified live at status.undefined83.org])
-```
-
-CI only builds, tests and pushes the image; it never deploys. `@devops` owns the GitOps
-manifests and the digest bump. Details: [Deployment](/operations/deployment/) and
-[Releases](/operations/releases/).
+See [Releases](/operations/releases/) for standalone build and rollback instructions.
 
 ## When it breaks
 

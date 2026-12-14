@@ -12,7 +12,7 @@ This repository's CI builds and pushes the image only; nothing here deploys.
 
 | Environment | URL | Namespace | Manifests |
 |---|---|---|---|
-| Production | `https://status.undefined83.org` | `status-page` | `infra/apps-gitops`, `status-page/` (`web.yaml`, `service.yaml`, `postgres.yaml`, backups, routes) |
+| Production | `https://status.example.org` | `status-page` | `infra/apps-gitops`, `status-page/` (`web.yaml`, `service.yaml`, `postgres.yaml`, backups, routes) |
 
 | Workload | Kind | Containers | Notes |
 |---|---|---|---|
@@ -29,7 +29,7 @@ Debian 13, user 1000, with `tini` as init; there is no shell, npm or apt in it.
 - **Secrets** in the namespace: the session key and OIDC client settings for web, the
   subscriber token key file for service, and registry pull credentials. Values live in the
   cluster's Secrets, never in Git.
-- **DNS and TLS** for `status.undefined83.org`, routed through the cluster gateway to the
+- **DNS and TLS** for `status.example.org`, routed through the cluster gateway to the
   `status-page-web` Service.
 - **Outbound network** from service to every monitored target and to the mail relay.
 - **Termination grace of at least 45 s**: service drains for up to 35 s and the in-image
@@ -43,13 +43,13 @@ Debian 13, user 1000, with `tini` as init; there is no shell, npm or apt in it.
    web and service environment as on [Configuration](/operations/configuration/).
 3. Apply the `status-page-web` and `status-page-service` Deployments pinned to one image
    digest, each with a `migrate` init container (`args: [migrate]`) on the same digest.
-4. Route `status.undefined83.org` to the web Service.
+4. Route `status.example.org` to the web Service.
 5. Create the page and grant the first admin from a pod:
-   `status-admin import-monitors … --page-slug <slug> --page-name undefined83` (or create the
+   `status-admin import-monitors … --page-slug <slug> --page-name Example` (or create the
    page through `POST /api/v1/pages`), then `status-admin admin grant <subject>`.
 6. Set `STATUS_PAGE_ROOT_SLUG` to that page's slug so it is served at `/`, and roll web.
-7. Check: `GET https://status.undefined83.org/readyz` returns `ready`, the page renders at
-   `/`, and `GET /api/v2/status.json` shows the page name `undefined83`.
+7. Check: `GET https://status.example.org/readyz` returns `ready`, the page renders at
+   `/`, and `GET /api/v2/status.json` shows the page name `Example`.
 
 The step-by-step history of the production cutover from Kener is in `infra/apps-gitops`,
 `docs/status-page/deployment.md`.

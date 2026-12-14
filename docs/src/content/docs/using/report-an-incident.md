@@ -24,7 +24,7 @@ from the first report to resolution.
    With the API:
 
    ```sh
-   curl -s -X POST https://status.undefined83.org/api/v1/pages/<page-id>/incidents \
+   curl -s -X POST https://status.example.org/api/v1/pages/<page-id>/incidents \
      -H "authorization: Bearer <admin-token>" -H "content-type: application/json" \
      -d '{"title":"Git hosting slow for pushes","body":"We are investigating slow pushes.",
           "impact":"minor","components":{"<component-id>":"partial_outage"}}'
@@ -40,7 +40,7 @@ from the first report to resolution.
    with `components` (`null` hands a component back to its probes).
 
    ```sh
-   curl -s -X POST https://status.undefined83.org/api/v1/incidents/<incident-id>/updates \
+   curl -s -X POST https://status.example.org/api/v1/incidents/<incident-id>/updates \
      -H "authorization: Bearer <admin-token>" -H "content-type: application/json" \
      -d '{"status":"identified","body":"A full disk on the storage node; cleanup running."}'
    ```

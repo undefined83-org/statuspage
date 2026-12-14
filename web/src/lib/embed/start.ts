@@ -23,4 +23,4 @@ class StatusNotice extends HTMLElement {
     this.instance = undefined;
   }
 }
-if (!customElements.get('u83-status')) customElements.define('u83-status', StatusNotice);
+if (!customElements.get('statuspage-notice')) customElements.define('statuspage-notice', StatusNotice);
