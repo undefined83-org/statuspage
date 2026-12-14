@@ -4,7 +4,7 @@ Self-host a public status page with scheduled maintenance, incident history,
 uptime charts, RSS and Atom feeds, and a REST API. A separate service runs
 health checks and delivers notifications.
 
-[Live page](https://status.undefined83.org/) · [Documentation](https://pages.undefined83.org/web-dev/status-page/) · [Public source](https://github.com/undefined83-org/statuspage)
+[Documentation](docs/src/content/docs/) · [Public source](https://github.com/undefined83-org/statuspage)
 
 ## Run the demo
 
@@ -18,15 +18,6 @@ docker compose up --build
 
 Open [the local demo](http://localhost:8080/demo). The demo uses a local
 PostgreSQL database and test mail settings. Do not use its defaults in production.
-
-## Choose an edition
-
-Custom is the default build. For a standalone Classic installation, use
-`STATUSPAGE_EDITION=classic docker compose -p statuspage-classic up --build`
-and open `http://localhost:8080/demo`. The project name gives Classic its own
-database volume. Run one local example at a time because both use port 8080.
-The Classic build opens every page in Classic by default. Choose **Custom view**
-to see the same incident history in Custom.
 
 ## Build from source
 
@@ -156,11 +147,9 @@ may use `/healthz` for liveness/restart decisions.
 
 ## Source and licensing
 
-GitLab is upstream. GitHub receives periodic snapshots of the production branch.
-Each snapshot identifies the upstream revision. Private branch history and internal
-deployment records are excluded.
+This repository contains the standalone edition. The original source revision is recorded in `FORK_POINT`.
 
 Statuspage and the included [authentication SDK](vendor/auth/README.md)
 are available under [AGPL-3.0-only](LICENSE). The Hanken Grotesk fonts use
 the [SIL Open Font License](public/static/fonts/HankenGrotesk-OFL.txt).
-Dependencies retain their own licenses. This is an independent Undefined83 project.
+Dependencies retain their own licenses.

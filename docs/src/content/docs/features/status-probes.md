@@ -62,7 +62,7 @@ A source's `config` is not validated when it is created. A malformed config prod
 ## Example
 
 ```json
-{ "kind": "tls", "config": { "host": "status.undefined83.org" }, "interval_seconds": 300 }
+{ "kind": "tls", "config": { "host": "status.example.org" }, "interval_seconds": 300 }
 ```
 
 A certificate with 10 days left makes this source `degraded` with

@@ -42,3 +42,6 @@ web/build/
 
 .codegraph/
 /vendor/auth/dist/
+
+/docs/.astro/
+/docs/dist/

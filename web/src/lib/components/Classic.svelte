@@ -36,14 +36,10 @@
 <div class="classic">
   <header>
     <div class="inner">
-      <a class="word" href={shell.base || "/versions/classic"}>
-        <svg width="35" height="36" viewBox="0 0 36 36" aria-hidden="true">
-          <path d="M3 12Q18 0 33 12" stroke="currentColor" stroke-width="6" fill="none"/>
-          <circle cx="18" cy="22" r="9" fill="currentColor"/>
-        </svg>
-        {m.brand}
+      <a class="word" href={shell.home}>
+        {shell.name}
       </a>
-      {#if import.meta.env.MODE !== "classic"}<a class="report" href="mailto:hello@undefined83.com">{m.report}</a>{/if}
+      {#if shell.reportUrl}<a class="report" href={shell.reportUrl}>{m.report}</a>{/if}
       <details bind:this={menu}>
         <summary class="ds-btn">{m.subscribe}</summary>
         <div class="options ds-card">
@@ -97,7 +93,6 @@
     {/each}
     <Charts {charts}/>
     <PastIncidents past={view.past} base={shell.base}/>
-    <footer>{shell.name} · <a href={import.meta.env.MODE === "classic" ? shell.home + "?view=custom" : shell.home}>{m.custom}</a></footer>
   </main>
 </div>
 
@@ -117,8 +112,7 @@
   header { background:var(--color-accent); color:var(--color-accent-contrast); }
   header .inner, .word, .label, .dates { display:flex; align-items:center; }
   header .inner { min-height:88px; gap:var(--space-xl); }
-  .word { font-size:36px; letter-spacing:0; margin-right:auto; gap:var(--space-sm); color:inherit; }
-  .report { font-size:14px; color:inherit; }
+  .word { font-size:32px; overflow-wrap:anywhere; line-height:1.2; letter-spacing:0; margin-right:auto; gap:var(--space-sm); color:inherit; }
   details { position:relative; }
   summary { cursor:pointer; list-style:none; }
   summary::-webkit-details-marker { display:none; }
@@ -145,11 +139,12 @@
   .bar[data-status="major_outage"] { background:var(--color-danger); }
   .dates { color:var(--color-text-muted); font-size:14px; gap:var(--space-lg); }
   i { flex:1; border-top:3px solid var(--color-border); }
-  footer { padding:var(--space-2xl) 0; }
+  .report, header details { flex:none; }
+  .report { font-size:14px; color:inherit; }
   @media(max-width:650px) {
-    .word { font-size:22px; gap:var(--space-xs); }
-    .word svg { width:24px; }
     .report { display:none; }
+    .word { font-size:22px; gap:var(--space-xs); }
+    .word { min-width:0; }
     header .inner { gap:var(--space-xs); min-height:72px; }
     summary.ds-btn { font-size:12px; padding:var(--space-sm); }
     .cluster summary,.component { padding:var(--space-lg) var(--space-md); }

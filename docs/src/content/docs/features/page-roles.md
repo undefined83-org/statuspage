@@ -34,10 +34,10 @@ signed-in session (the `__Host-sp_session` cookie from `/auth/login`); writes mu
 from the status page's own origin, as in the admin UI.
 
 ```sh
-curl -X PUT https://status.undefined83.org/api/v1/pages/<page-id>/roles/<user-id> \
+curl -X PUT https://status.example.org/api/v1/pages/<page-id>/roles/<user-id> \
   -H "Authorization: Bearer $TOKEN" -H 'content-type: application/json' \
   -d '{"role":"editor"}'
-curl -X DELETE https://status.undefined83.org/api/v1/pages/<page-id>/roles/<user-id> \
+curl -X DELETE https://status.example.org/api/v1/pages/<page-id>/roles/<user-id> \
   -H "Authorization: Bearer $TOKEN"
 ```
 

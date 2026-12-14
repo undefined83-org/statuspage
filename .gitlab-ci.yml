@@ -1,0 +1,22 @@
+workflow:
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+
+standalone:
+  image: node:22-bookworm
+  tags: [medium]
+  services:
+    - name: postgres:16-alpine
+      alias: postgres
+  variables:
+    POSTGRES_USER: status
+    POSTGRES_PASSWORD: status
+    POSTGRES_DB: status_test
+    TEST_DATABASE_URL: postgres://status:status@postgres:5432/status_test
+  script:
+    - npm ci --ignore-scripts --no-audit --no-fund
+    - npm run check -w core -w service -w web
+    - npm run build -w admin
+    - npm test -w web -- tests/classic.test.ts tests/server tests/notice.test.ts tests/public-metric.test.ts
+    - npm run test:http -w web

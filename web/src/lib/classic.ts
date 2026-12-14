@@ -22,7 +22,3 @@ export function historyDays(group: GroupView) {
     date, status: entry.count < group.components.length && entry.status === 'operational' ? 'unknown' as const : entry.status,
   }));
 }
-
-export function classicHome(mode: string, url?: URL) {
-  return mode === 'classic' && url?.searchParams.get('view') !== 'custom';
-}

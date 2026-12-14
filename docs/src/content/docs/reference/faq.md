@@ -5,18 +5,9 @@ sidebar:
   order: 4
 ---
 
-These come from the questions recorded in the repository's docs and merge request history.
+## Which branch should I use?
 
-## Which branch is production?
-
-`ts/service`. `main` holds the retired Rust implementation and is not deployed. Base merge
-requests on `ts/service`. See [Overview](/getting-started/overview/).
-
-## Are the Rust crates still deployed?
-
-No. `ts/service` has no Rust code. The retired Rust implementation stays on the `main`
-branch for reference. Production and [local Compose](/developer/local-development/) use the
-Node image built from `core/`, `service/`, `web/`, `admin/` and `db/migrations/`.
+Use `main`. The [local Compose setup](/developer/local-development/) builds a Node image from source.
 
 ## Why don't subscribers get email?
 

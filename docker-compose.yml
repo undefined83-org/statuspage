@@ -1,10 +1,7 @@
 # Local development. Production uses the digest-pinned GitOps manifests.
 x-image: &image
-  image: status-page-local-${STATUSPAGE_EDITION:-custom}
-  build:
-    context: .
-    args:
-      STATUSPAGE_EDITION: ${STATUSPAGE_EDITION:-custom}
+  image: statuspage-local
+  build: .
 
 x-database-url: &database-url postgres://status:status@postgres:5432/status
 

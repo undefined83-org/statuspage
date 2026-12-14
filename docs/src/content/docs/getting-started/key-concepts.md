@@ -8,7 +8,7 @@ sidebar:
 ## Page
 
 A status page with its own slug, name, components, incidents and maintenance. One database
-holds several pages; the production deployment serves the **undefined83** page at the bare
+holds several pages; the production deployment serves the **Example** page at the bare
 host (`STATUS_PAGE_ROOT_SLUG`) and any other page at `/<slug>`.
 
 **Example:** the local demo seed creates the page `demo`, served at `http://localhost:8080/demo`.

@@ -1,4 +1,3 @@
-import { classicHome } from "../classic";
 import { publicMetrics } from "./public-metrics";
 import { uptime_view } from './uptime';
 import { history_view } from "$lib/server/history";
@@ -22,11 +21,13 @@ async function shell(slug: string): Promise<[string, Shell]> {
   const page = await page_by_slug(database(), slug);
   if (!page) error(404, "Not Found");
   const base = page_path(slug);
+  const contact = URL.parse(process.env.STATUS_PAGE_REPORT_URL ?? "");
   return [
     page[0],
     {
       slug,
       name: page[1],
+      reportUrl: contact?.protocol === "https:" && !contact.username && !contact.password ? contact.href : undefined,
       brand: page[2],
       dark: page[3],
       base,
@@ -37,13 +38,11 @@ async function shell(slug: string): Promise<[string, Shell]> {
   ];
 }
 // Server-only DB access replaces the Rust internal callback. /data/page/* stays absent publicly.
-export async function load_page(slug: string, url?:URL) {
+export async function load_page(slug: string) {
   const [id, s] = await shell(slug);
   return {
-    ...(classicHome(import.meta.env.MODE, url) ? {classic:true} : {}),
     shell: s,
     charts: await publicMetrics(database(), id),
-    watch: url?.searchParams.has("watch") ? {type:url.searchParams.get("watch")==="all"?"page":"components",ids:url.searchParams.getAll("component_ids")} : null,
     view: await page_view(database(), id, slug, s.name, s.brand, s.dark),
   };
 }

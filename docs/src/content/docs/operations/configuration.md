@@ -23,16 +23,16 @@ pods. The full list is in the [Configuration reference](/reference/configuration
 
 | Setting | What to set it to in production | Why |
 |---|---|---|
-| `ORIGIN` | `https://status.undefined83.org` | adapter-node builds request URLs from it |
-| `STATUS_PAGE_PUBLIC_URL` | `https://status.undefined83.org` | Canonical links in the APIs and mail; required by service |
-| `STATUS_PAGE_ROOT_SLUG` | The undefined83 page's slug | Serves that page at `/`; old `/<slug>/…` links redirect |
+| `ORIGIN` | `https://status.example.org` | adapter-node builds request URLs from it |
+| `STATUS_PAGE_PUBLIC_URL` | `https://status.example.org` | Canonical links in the APIs and mail; required by service |
+| `STATUS_PAGE_ROOT_SLUG` | The Example page's slug | Serves that page at `/`; old `/<slug>/…` links redirect |
 | `STATUS_PAGE_TRUSTED_PROXIES` | The gateway's addresses, once verified | Rate limits use the client IP from `X-Forwarded-For` only behind a trusted proxy. Unset trusts loopback only |
 
 ## Sign-in and sessions
 
 | Setting | What to set it to in production | Why |
 |---|---|---|
-| `STATUS_PAGE_OIDC_ISSUER`, `_CLIENT_ID`, `_CLIENT_SECRET`, `_REDIRECT_URI` | The OAuth application; callback `https://status.undefined83.org/auth/callback` | Admin sign-in |
+| `STATUS_PAGE_OIDC_ISSUER`, `_CLIENT_ID`, `_CLIENT_SECRET`, `_REDIRECT_URI` | The OAuth application; callback `https://status.example.org/auth/callback` | Admin sign-in |
 | `STATUS_PAGE_SESSION_KEY` | 64+ hex characters, from a Secret | Signs sessions; also the fallback cursor key |
 | `STATUS_PAGE_CURSOR_KEY` | Optional, 64+ hex characters | Signs incident API cursors |
 | `STATUS_PAGE_ADMIN_TOKEN` | Unset | A static full-admin bearer; use `status-admin` tokens instead |

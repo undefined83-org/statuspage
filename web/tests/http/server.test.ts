@@ -776,7 +776,11 @@ describe.skipIf(!enabled || !databaseEnabled)("root page", () => {
         expect(r.status).toBe(200);
       }
       const home = await (await fetch(configured.origin + "/")).text();
-      expect(home).toContain(`<span class="brand-name">${page.slug}</span>`);
+      expect(home).toContain('id="classic-main"');
+      expect(home).toContain(page.slug);
+      const alternate = await (await fetch(configured.origin + "/?view=custom")).text();
+      expect(alternate).toContain('id="classic-main"');
+      expect(alternate).not.toContain('Custom view');
       expect((await fetch(configured.origin + "/__data.json")).status).toBe(
         200,
       );
@@ -813,7 +817,8 @@ describe.skipIf(!enabled || !databaseEnabled)("root page", () => {
       expect(listed).toContain(`href="/incidents/${incident}"`);
       expect(listed).toContain("root incident");
       // The subscribe UI stays off until mail is really delivered.
-      expect(home).not.toContain("Subscribe");
+      expect(home).not.toContain('href="/subscribe"');
+      expect(home).toContain('href="/history.rss"');
       for (const [from, to] of moved) {
         const r = await fetch(configured.origin + from, { redirect: "manual" });
         expect(r.status).toBe(301);

@@ -32,5 +32,5 @@ For manual work by a person. Sources (checks) are not editable here; use the RES
 
 ## Example
 
-Open `https://status.undefined83.org/admin`, sign in, pick the page, and use **Incidents** →
+Open `https://status.example.org/admin`, sign in, pick the page, and use **Incidents** →
 new incident.

@@ -21,7 +21,7 @@ daily or weekly schedule.
    `scheduled_start`. `status` defaults to `scheduled`.
 
    ```sh
-   curl -s -X POST https://status.undefined83.org/api/v1/pages/<page-id>/maintenances \
+   curl -s -X POST https://status.example.org/api/v1/pages/<page-id>/maintenances \
      -H "authorization: Bearer <admin-token>" -H "content-type: application/json" \
      -d '{"title":"Database upgrade","body":"Read-only for up to 30 minutes.",
           "scheduled_start":"2026-11-29T02:00:00Z","scheduled_end":"2026-11-29T02:30:00Z",

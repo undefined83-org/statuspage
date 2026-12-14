@@ -1,6 +1,5 @@
 {
-  "brand": "Statuspage",
-  "report": "Report a Problem",
+  "report": "Report A Problem",
   "subscribe": "Subscribe to Updates",
   "rss": "RSS feed",
   "atom": "Atom feed",
@@ -8,7 +7,6 @@
   "hint": "Add either feed to your reader.",
   "window": "Uptime over the past 90 days.",
   "uptime": "View historical uptime.",
-  "custom": "Custom view",
   "skip": "Skip to content",
   "offline": "Live updates are disconnected. Reload for current status.",
   "unknown": "No data",

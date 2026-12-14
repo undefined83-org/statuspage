@@ -41,12 +41,11 @@ A component checked every 60 s that had 20 minutes of `major_outage` and 50 minu
 `partial_outage` in a fully observed 30-day month: downtime = 20 + 0.3 × 50 = 35 minutes of
 43,200, so uptime is 99.91 %, which meets 99.9 % and misses 99.95 %.
 
-## Statuspage Classic
+## Service history
 
-Open `/versions/classic` on the public host to use the Classic interface.
-The custom interface remains at `/`. The two frontends share the same public
-components, live events, maintenance, incident history and published metrics.
+Set `STATUS_PAGE_REPORT_URL` to your HTTPS support form to show **Report A Problem** in the desktop header. Leave it unset to omit the link.
 
+Open the configured root page or a page slug such as `/demo`.
 Select a service group to see its component histories. Each bar represents
 the worst reported status for that UTC day. Missing observations are marked
 unknown unless another component has a known problem. A group with one
@@ -54,16 +53,4 @@ component shows its uptime. Larger groups report the number of days with
 data. Expand them to read each component's percentage.
 
 **Subscribe to Updates** links to the RSS and Atom feeds and offers email only
-when enabled. **Custom view** returns to the default page.
-
-## Standalone Classic edition
-
-Build with `npm run build:classic -w web` instead of `npm run build -w web`, or
-pass `--build-arg STATUSPAGE_EDITION=classic` to the Docker build. Both editions
-include the same administration tools, probe worker, event stream and APIs.
-The Classic build selects Classic for all page slugs, even without a root slug.
-Add `?view=custom` to a page address to open Custom. The hosted contact link
-is omitted from the standalone Classic build.
-
-Use separate databases and public URLs for installations with independent
-incident histories. Switching the build alone keeps the existing data.
+when enabled.

@@ -22,12 +22,7 @@ COPY public/static/status.css public/static/status.css
 COPY admin admin
 COPY db/migrations db/migrations
 RUN npm run check --workspace core && npm run check --workspace service
-ARG STATUSPAGE_EDITION=custom
-RUN case "$STATUSPAGE_EDITION" in \
-    classic) npm run build:classic --workspace web ;; \
-    custom) npm run build --workspace web ;; \
-    *) exit 2 ;; \
-    esac && npm run build --workspace admin
+RUN npm run build --workspace web && npm run build --workspace admin
 RUN test -f web/build/index-http.js && test -f admin/build/index.html
 
 FROM ${NODE_IMAGE} AS production-dependencies

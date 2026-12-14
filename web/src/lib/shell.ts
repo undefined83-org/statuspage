@@ -7,6 +7,7 @@
  */
 export type Shell = {
   subscriptions?: import('./subscriptions').SubscriptionContext;
+  reportUrl?: string;
   slug: string;
   name: string;
   brand: string;
