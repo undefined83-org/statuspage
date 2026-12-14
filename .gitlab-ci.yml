@@ -34,7 +34,7 @@ build:container:
       set -eu
       umask 077
       export DOCKER_CONFIG="$(mktemp -d)"
-      trap 'rm -f "${DOCKER_CONFIG:?}/config.json" && rmdir "${DOCKER_CONFIG:?}"' EXIT
+      trap 'rm -f "${DOCKER_CONFIG:?}/config.json"' EXIT
       auth=$(printf '%s:%s' "$CI_REGISTRY_USER" "$CI_REGISTRY_PASSWORD" | base64 | tr -d '\n')
       printf '{"auths":{"%s":{"auth":"%s"}}}\n' "$CI_REGISTRY" "$auth" > "$DOCKER_CONFIG/config.json"
       set -- --frontend dockerfile.v0 --local context=. --local dockerfile=. --opt "build-arg:BUILD_SHA=$CI_COMMIT_SHA"
