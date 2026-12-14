@@ -20,3 +20,28 @@ standalone:
     - npm run build -w admin
     - npm test -w web -- tests/classic.test.ts tests/server tests/notice.test.ts tests/public-metric.test.ts
     - npm run test:http -w web
+
+build:container:
+  stage: deploy
+  image:
+    name: moby/buildkit:v0.35.0-rootless@sha256:5987568f92dafbfb679879de59c1cd8d26597f5f6635c314e166164e2615870c
+    entrypoint: [""]
+  tags: [ci-k3s-rootless]
+  variables:
+    BUILDKITD_FLAGS: --oci-worker-no-process-sandbox --oci-worker-snapshotter=native
+  script:
+    - |
+      set -eu
+      umask 077
+      export DOCKER_CONFIG="$(mktemp -d)"
+      trap 'rm -f "${DOCKER_CONFIG:?}/config.json"' EXIT
+      auth=$(printf '%s:%s' "$CI_REGISTRY_USER" "$CI_REGISTRY_PASSWORD" | base64 | tr -d '\n')
+      printf '{"auths":{"%s":{"auth":"%s"}}}\n' "$CI_REGISTRY" "$auth" > "$DOCKER_CONFIG/config.json"
+      set -- --frontend dockerfile.v0 --local context=. --local dockerfile=. --opt "build-arg:BUILD_SHA=$CI_COMMIT_SHA"
+      if [ "${CI_COMMIT_BRANCH:-}" = "$CI_DEFAULT_BRANCH" ]; then
+        set -- "$@" --output "type=image,name=$CI_REGISTRY_IMAGE:$CI_COMMIT_SHA,push=true"
+      fi
+      buildctl-daemonless.sh build --progress plain --metadata-file buildkit-metadata.json "$@"
+  artifacts:
+    paths: [buildkit-metadata.json]
+    expire_in: 30 days

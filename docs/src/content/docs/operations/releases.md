@@ -36,3 +36,12 @@ and `read_api` and `read_repository` scopes in the GitHub Actions secret
 `STANDALONE_READ_TOKEN`. Rotate it before its GitLab expiration date.
 The job uses GitHub's temporary token for the push. Changes to workflow files
 require a maintainer to publish the tested commit with workflow permission.
+
+## GitLab container builds
+
+The container job uses rootless BuildKit on a runner tagged `ci-k3s-rootless`.
+Set this tag to match your runner if you operate your own fork.
+Merge requests build the container after tests. Only the default branch pushes
+to the project registry under the full commit SHA. Read `containerimage.digest`
+from the job's `buildkit-metadata.json` artifact and pin that digest when deploying.
+The pipeline does not connect to a running site or change its database.
