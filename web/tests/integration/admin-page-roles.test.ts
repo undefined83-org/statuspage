@@ -84,6 +84,8 @@ describe.skipIf(!enabled)("per-page roles — PostgreSQL 16", () => {
     // A probe source points the worker's network: global admins only.
     expect((await h.call(`/api/v1/components/${component}/sources`, "POST", { kind: "http", config: {} }, owner)).status).toBe(403);
     expect(await scalar(h.db(), "SELECT count(*)::int FROM status_sources WHERE component_id=$1", [component])).toBe(0);
+    expect((await h.call(`/api/v1/pages/${page.id}/sources`, "GET", undefined, owner)).status).toBe(403);
+    expect((await h.call(`/api/v1/sources/${component}`, "PATCH", { enabled: false }, owner)).status).toBe(403);
     expect(await scalar(h.db(), "SELECT count(*)::int FROM pages WHERE id=$1", [page.id])).toBe(1);
   });
 

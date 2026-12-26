@@ -1,0 +1,16 @@
+{$DOMAIN} {
+	{$TLS}
+	encode zstd gzip
+
+	# The sign-in screen shares the page's address, so one DNS record is enough.
+	handle /dex/* {
+		reverse_proxy dex:5556
+	}
+	handle {
+		reverse_proxy web:8080 {
+			transport http {
+				keepalive 60s
+			}
+		}
+	}
+}

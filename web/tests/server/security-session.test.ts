@@ -82,6 +82,15 @@ describe("trusted_proxy.rs and security.rs parity", () => {
     vi.advanceTimersByTime(30_000);
     expect(await limits.check("/", "203.0.113.9", null)).toBe(0);
   });
+  it("counts the admin API apart from the page, 60 per 10 s", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const limits = new RateLimits(down);
+    for (let i = 0; i < 60; i++) {
+      expect(await limits.check("/", "203.0.113.9", null)).toBe(0);
+      expect(await limits.check("/api/v1/pages", "203.0.113.9", null)).toBe(0);
+    }
+    expect(await limits.check("/api/v1/pages", "203.0.113.9", null)).toBe(10);
+  });
   it("still refuses a limited address after 20,000 other addresses (rule 8)", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     const limits = new RateLimits(down);
@@ -115,7 +124,7 @@ describe("trusted_proxy.rs and security.rs parity", () => {
   });
   it("keeps admin and subscribe limits in memory when Postgres is down", async () => {
     const limits = new RateLimits(down);
-    for (let i = 0; i < 10; i++) expect(await limits.check("/api/v1/pages", "203.0.113.9", null)).toBe(0);
+    for (let i = 0; i < 60; i++) expect(await limits.check("/api/v1/pages", "203.0.113.9", null)).toBe(0);
     expect(await limits.check("/api/nextao/v1/incidents", "203.0.113.9", null)).toBe(10);
     for (let i = 0; i < 5; i++) expect(await limits.check("/api/v1/subscribe", "203.0.113.8", null)).toBe(0);
     expect(await limits.check("/api/v1/subscribe/confirm/x", "203.0.113.8", null)).toBe(60);

@@ -1,4 +1,5 @@
 import { connect } from 'node:net';
+import { isRefusedHost, probeLookup } from '../../../core/src/probe_target.ts';
 import { up, err, type CheckResult } from './result.ts';
 export async function probe(
   config: Record<string, unknown>,
@@ -13,11 +14,13 @@ export async function probe(
     Number(config.port) > 65535
   )
     return err('bad tcp config');
+  if (isRefusedHost(config.host)) return err('tcp target not allowed');
   const start = performance.now();
   return new Promise((resolve) => {
     const socket = connect({
       host: config.host as string,
       port: config.port as number,
+      lookup: probeLookup,
     });
     const finish = (result: CheckResult): void => {
       clearTimeout(timer);

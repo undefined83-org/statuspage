@@ -32,10 +32,11 @@ import { next_status } from "@status-page/core/maintenance_auto";
 import { upsert_component_group } from "@status-page/core/component_groups";
 import { serde_datetime } from "@status-page/core/json";
 import { in_maintenance, shown_status, type ComponentStatus } from "@status-page/core/reconcile";
-import { enqueueIncidentWebhook, receiverSummary, resolveWebhook } from "@status-page/core/webhook";
+import { chatReceiver, enqueueIncidentWebhook, receiverSummary, resolveWebhook } from "@status-page/core/webhook";
 import { pageActivity } from "./activity";
 import { apiTokens } from "./api-tokens";
 import { deletePage } from "./page-delete";
+import { createSource, listSources, updateSource } from "./sources";
 import { exportSubscribers, importSubscribers } from "./subscriber-csv";
 import { OVERRIDE_STATUSES, oneTemplate, pageTemplates, withTemplate } from "./incident-templates";
 export const utc_z = (v: Date | string) =>
@@ -332,6 +333,7 @@ function request_schema(path: string, method: string): z.ZodObject {
   if (/^\/components\/[^/]+$/.test(path)) return contract.ComponentPatchRequest;
   if (/\/components$/.test(path) && path.startsWith("/pages/")) return contract.ComponentCreateRequest;
   if (/\/sources$/.test(path)) return contract.SourceCreateRequest;
+  if (/^\/sources\//.test(path)) return contract.SourcePatchRequest;
   if (/\/status$/.test(path)) return contract.ComponentStatusRequest;
   if (/\/incidents$/.test(path)) return contract.IncidentCreateRequest;
   if (/\/updates$/.test(path)) return contract.IncidentUpdateCreateRequest;
@@ -383,6 +385,8 @@ export async function admin(
     [/^\/pages\/([^/]+)\/incident-templates$/, ["GET", "POST"]],
     [/^\/incident-templates\/([^/]+)$/, ["GET", "PATCH", "DELETE"]],
     [/^\/components\/([^/]+)\/(sources|status)$/, ["POST"]],
+    [/^\/pages\/([^/]+)\/sources$/, ["GET"]],
+    [/^\/sources\/([^/]+)$/, ["PATCH"]],
     [/^\/incidents\/([^/]+)\/updates$/, ["POST"]],
     [/^\/incidents\/([^/]+)$/, ["PATCH"]],
     [/^\/incidents\/([^/]+)\/updates\/([^/]+)$/, ["PATCH"]],
@@ -465,6 +469,9 @@ export async function admin(
     await one(db, "SELECT id FROM pages WHERE id=$1", [target], "page");
     const b = await body(request, 16 * 1024);
     required(b.url, "url");
+    // Chat services check the address, not a signature, so there is no secret to give.
+    const receiverUrl = URL.parse(b.url);
+    if (receiverUrl && chatReceiver(receiverUrl)) b.signing_secret ??= "unused";
     required(b.signing_secret, "signing_secret");
     if (!b.signing_secret.trim() || b.signing_secret.length > 4096 || b.signing_secret.includes("\0"))
       throw new HttpError(400, "Signing secret must be nonblank, at most 4096 characters and contain no NUL");
@@ -752,46 +759,10 @@ export async function admin(
   }
   if (/^\/components\/[^/]+\/sources$/.test(path)) {
     const b = await legacy_body(request, path, verb);
-    required(b.kind, "kind");
-    if (!["http", "tcp", "tls", "dns"].includes(b.kind))
-      throw new HttpError(400, "unknown source kind");
-    if (!("config" in b)) throw new HttpError(422, "missing field `config`");
-    return json(
-      await tx(db, async (c) => {
-        const r = await one(
-          c,
-          "SELECT page_id FROM components WHERE id=$1",
-          [target],
-          "component",
-        );
-        const out = (
-          await c.query(
-            "INSERT INTO status_sources(component_id,page_id,kind,config,interval_seconds,timeout_ms) VALUES($1,$2,$3,$4,coalesce($5,60),coalesce($6,5000)) RETURNING id",
-            [
-              target,
-              r.page_id,
-              b.kind,
-              JSON.stringify(b.config),
-              b.interval_seconds ?? null,
-              b.timeout_ms ?? null,
-            ],
-          )
-        ).rows[0];
-        await record(
-          c,
-          r.page_id,
-          actor,
-          "create",
-          "status_source",
-          out.id,
-          null,
-          { kind: b.kind, component_id: target },
-        );
-        return out;
-      }),
-      201,
-    );
+    return createSource(db, target, b, actor);
   }
+  if (/^\/pages\/[^/]+\/sources$/.test(path)) return listSources(db, target);
+  if (/^\/sources\//.test(path)) return updateSource(db, target, await legacy_body(request, path, verb), actor);
   if (/^\/components\/[^/]+\/status$/.test(path)) {
     const b = await legacy_body(request, path, verb),
       value = b.status ?? null;

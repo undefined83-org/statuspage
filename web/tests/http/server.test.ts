@@ -386,7 +386,7 @@ describe.skipIf(!enabled)("built single HTTP server / SSR boundary", () => {
         retryable: false,
       });
       const responses = await Promise.all(
-        Array.from({ length: 15 }, () =>
+        Array.from({ length: 75 }, () =>
           fetch(app.origin + "/api/nextao/v1/incidents"),
         ),
       );
@@ -631,7 +631,7 @@ describe.skipIf(!enabled || !databaseEnabled)(
           ...(payload === undefined ? {} : { body: JSON.stringify(payload) }),
         });
       try {
-        // Keep this below the production API bucket capacity (10 requests).
+        // Keep this below the production API bucket capacity (60 requests).
         for (const path of [
           "/incidents",
           `/incidents/${incident}`,
@@ -924,6 +924,33 @@ describe.skipIf(!enabled || !databaseEnabled)("public API/feed HTTP responses", 
       const admin = await fetch(app.origin + "/admin", { redirect: "manual" });
       expect(await admin.text()).not.toContain("history.rss");
     } finally { await app.close(); }
+  });
+});
+
+// The admin's start script is inline: without its hash in the policy the page stays blank.
+describe.skipIf(!enabled || !databaseEnabled)("admin document", () => {
+  const h = harness();
+  it("lets exactly its own start script run", async () => {
+    await h.db().query("INSERT INTO admin_users (user_id, is_admin) VALUES ('admin-1', true)");
+    const session = { sub: "admin-1", epoch: 0, exp: Math.floor(Date.now() / 1000) + 600 };
+    const cookie = set_cookie(sign(session, Buffer.alloc(32, 3)));
+    const app = await server(h.db().options.connectionString!);
+    try {
+      const r = await fetch(app.origin + "/admin", { headers: { cookie: cookie.split(";")[0]! }, redirect: "manual" });
+      expect(r.status).toBe(200);
+      const scripts = [...(await r.text()).matchAll(/<script>([\s\S]*?)<\/script>/g)];
+      expect(scripts).toHaveLength(1);
+      const hash = createHash("sha256").update(scripts[0]![1]!).digest("base64");
+      const policy = r.headers.get("content-security-policy")!;
+      expect(policy).toContain(`script-src 'self' 'sha256-${hash}';`);
+      expect(policy).toContain("frame-ancestors 'none'");
+      expect(r.headers.get("cache-control")).toBeNull();
+      const asset = /\/admin\/_app\/immutable\/entry\/start[^"]+/.exec(scripts[0]![1]!)![0];
+      const file = await fetch(app.origin + asset, { headers: { cookie: cookie.split(";")[0]! } });
+      expect(file.headers.get("cache-control")).toBe("private, max-age=31536000, immutable");
+    } finally {
+      await app.close();
+    }
   });
 });
 

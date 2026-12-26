@@ -30,6 +30,7 @@
   "dependencies": {
     "@status-page/core": "*",
     "@status-page/auth": "file:vendor/status-page-auth-0.6.0.tgz",
+    "anafanafo": "^2.0.0",
     "lru-cache": "^11.5.4",
     "p-retry": "^9.0.0",
     "rate-limiter-flexible": "11.7.1",

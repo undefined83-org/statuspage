@@ -74,9 +74,11 @@ export class TrustedProxyIpExtractor {
   }
 }
 /**
- * Rate limits (status-page#69), on rate-limiter-flexible at the capacities the
- * Rust service had: every address 60 requests per 30 s, the admin and
- * integration API 10 per 10 s, subscribe and confirm 5 per minute.
+ * Rate limits (status-page#69), on rate-limiter-flexible: every address 60
+ * requests per 30 s, the admin and integration API 60 per 10 s on a budget of
+ * its own, subscribe and confirm 5 per minute. Opening the admin takes about
+ * ten API requests and each action a few more, so 10 per 10 s refused the
+ * first click (status-page#82).
  *
  * The global limit is a per-pod shield in memory. The admin and subscriber
  * limits are kept in Postgres (table rate_limits, migration 0033), so every
@@ -94,7 +96,7 @@ type Pool = ReturnType<typeof createPool>;
 type PoolClient = Extract<Queryable, { release: unknown }>;
 export const LIMITS = {
   global: { points: 60, duration: 30 },
-  admin: { points: 10, duration: 10 },
+  admin: { points: 60, duration: 10 },
   subscriber: { points: 5, duration: 60 },
 } as const;
 export const RATE_LIMIT_TABLE = "rate_limits";
@@ -183,18 +185,15 @@ export class RateLimits {
   }
   async check(path: string, peer: string, xff: string | null): Promise<number> {
     const ip = this.proxy.extract(peer, xff);
+    // Subscribing is public; the rest of these APIs has its own budget.
+    const subscribing = path === "/api/v1/subscribe" || path.startsWith("/api/v1/subscribe/");
+    const adminApi = !subscribing &&
+      (path === "/api/v1" || path.startsWith("/api/v1/") || path.startsWith("/api/nextao/v1/"));
+    if (adminApi) return take(this.store.admin, ip);
     const global = await take(this.global, ip);
     if (global) return global;
-    if (
-      path === "/api/v1/subscribe" ||
-      path.startsWith("/api/v1/subscribe/confirm/")
-    )
-      return take(this.store.subscriber, ip);
-    if (path.startsWith("/api/v1/subscribe/unsubscribe/")) return 0;
-    return path === "/api/v1" ||
-      path.startsWith("/api/v1/") ||
-      path.startsWith("/api/nextao/v1/")
-      ? take(this.store.admin, ip)
+    return subscribing && !path.startsWith("/api/v1/subscribe/unsubscribe/")
+      ? take(this.store.subscriber, ip)
       : 0;
   }
 }

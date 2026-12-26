@@ -43,14 +43,16 @@ page under its slug:
 | `/api/v2/scheduled-maintenances/upcoming.json` | Windows that have not started |
 | `/api/v2/scheduled-maintenances/active.json` | Windows in progress or verifying |
 | `/history.rss`, `/history.atom` | Incident feeds |
+| `/badge.svg` | An SVG badge with the overall status; `?component=<id>` shows one component |
 | `/sse/page/<slug>` | `text/event-stream` of page changes |
 
-For another page, prefix the slug: `/<slug>/api/v2/summary.json`, `/<slug>/history.rss`.
+For another page, prefix the slug: `/<slug>/api/v2/summary.json`, `/<slug>/history.rss`,
+`/<slug>/badge.svg`.
 
 | Setting or limit | Default | Effect |
 |---|---|---|
 | Methods | `GET`, `HEAD` | Anything else is `405` with `allow: GET,HEAD` |
-| CORS | `access-control-allow-origin: *` | Any site can read the JSON and feeds |
+| CORS | `access-control-allow-origin: *` | Any site can read the JSON, feeds and badges |
 | Caching | `cache-control: public, max-age=15` | Errors are `no-store` |
 | Rate limit | 60 requests per 30 seconds per client IP, on each server instance | `429` with `retry-after` |
 | Status names | Statuspage's | `degraded` → `degraded_performance`, `maintenance` → `under_maintenance`; `unknown` shows as `degraded_performance` |
@@ -68,6 +70,18 @@ curl -s https://status.example.org/api/v2/status.json
 # {"page":{"id":"…","name":"Example","url":"https://status.example.org",…},
 #  "status":{"indicator":"none","description":"All Systems Operational"}}
 ```
+
+## Show a status badge
+
+Put the badge in a README or on any page, linked to the full status page:
+
+```md
+[![Status](https://status.example.org/badge.svg)](https://status.example.org)
+```
+
+For one component, add its id from `/api/v2/components.json`:
+`/badge.svg?component=<id>`. An id that isn't on the page answers `404`. The badge can lag:
+it is cached for 15 seconds here, and sites such as GitHub keep their own copy for longer.
 
 ## Embed status on another site
 

@@ -63,6 +63,39 @@ describe("XML incident feeds", () => {
       ? "Thu, 01 Oct 2026 02:00:00 GMT" : `<updated>${item.updated_at}</updated>`);
   });
 });
+describe("status badge", () => {
+  const at = new Date("2026-10-01T00:00:00Z");
+  const badge = (search: string, status = "operational", method = "GET") => {
+    vi.stubEnv("STATUS_PAGE_PUBLIC_URL", "https://configured.example");
+    const query = vi.fn()
+      .mockResolvedValueOnce({ rows: [{ id: "page", name: "Acme <&> Co", updated_at: at }] })
+      .mockResolvedValueOnce({ rows: [{ id: "c", name: "API", status, created_at: at, updated_at: at }] })
+      .mockResolvedValue({ rows: [] });
+    return public_status({ query } as unknown as Queryable,
+      new Request(`https://untrusted.example/badge.svg${search}`, { method }), { slug: "test", endpoint: "badge.svg" });
+  };
+  it("shows the page's overall status, escaped, as a cacheable image any site can load", async () => {
+    const response = await badge(""), svg = await response.text();
+    expect(response.headers.get("content-type")).toBe("image/svg+xml; charset=utf-8");
+    expect(response.headers.get("cache-control")).toBe("public, max-age=15");
+    expect(response.headers.get("access-control-allow-origin")).toBe("*");
+    expect(svg).toContain("<title>Acme &lt;&amp;&gt; Co: All Systems Operational</title>");
+    expect(svg).toContain("#187a42");
+  });
+  it("shows one component, and 404 for one that is not on the page", async () => {
+    const svg = await (await badge("?component=c", "major_outage")).text();
+    expect(svg).toContain("<title>API: major outage</title>");
+    expect(svg).toContain("#c03030");
+    const slow = await (await badge("?component=c", "degraded")).text();
+    expect(slow).toContain("<title>API: degraded performance</title>");
+    expect(slow).toContain("#8a6300");
+    await expect(badge("?component=other")).rejects.toMatchObject({ status: 404 });
+    await expect(badge("?component=")).rejects.toMatchObject({ status: 404 });
+  });
+  it("answers HEAD without a body", async () => {
+    expect(await (await badge("", "operational", "HEAD")).text()).toBe("");
+  });
+});
 describe("public routing and origin", () => {
   it("distinguishes root and slug routes and leaves other namespaces alone", () => {
     expect(public_route("/api/v2/summary.json")).toEqual({ slug: null, endpoint: "summary.json" });
@@ -72,6 +105,9 @@ describe("public routing and origin", () => {
     expect(public_route("/other/history.atom")).toEqual({ slug: "other", endpoint: "history.atom" });
     expect(public_route("/api/nextao/v1/incidents")).toBeNull();
     expect(public_route("/history")).toBeNull();
+    expect(public_route("/badge.svg")).toEqual({ slug: null, endpoint: "badge.svg" });
+    expect(public_route("/other/badge.svg")).toEqual({ slug: "other", endpoint: "badge.svg" });
+    expect(public_route("/other/more/badge.svg")).toBeNull();
   });
   it("requires configuration and refuses unsafe public origins", () => {
     for (const key of ["STATUS_PAGE_PUBLIC_URL", "ORIGIN", "PUBLIC_BASE_URL"]) vi.stubEnv(key, undefined);

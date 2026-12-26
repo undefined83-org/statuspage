@@ -1,0 +1,165 @@
+# Statuspage on one machine: the page, its checks, a sign-in and HTTPS.
+# Run `sh setup.sh` once, then `docker compose up -d`. See the "Self-host" page of the docs.
+name: statuspage
+
+x-app: &app
+  image: ghcr.io/undefined83-org/statuspage:${STATUSPAGE_VERSION:-latest}
+  # "migrate" gets or builds the image once for all of them.
+  pull_policy: never
+  restart: unless-stopped
+
+x-database: &database
+  DATABASE_URL: postgres://status:${POSTGRES_PASSWORD:?run setup.sh first}@postgres:5432/status
+
+services:
+  caddy:
+    image: caddy:2.11-alpine
+    restart: unless-stopped
+    ports: ["80:80", "443:443", "443:443/udp"]
+    environment:
+      DOMAIN: ${DOMAIN:?run setup.sh first}
+      TLS: ${TLS_MODE:+tls ${TLS_MODE}}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy:/data
+    networks:
+      default:
+        # The app reaches the sign-in under the same address as your browser.
+        aliases: ["${DOMAIN}"]
+
+  # Certificates the app trusts: the usual ones, plus Caddy's own for a local address.
+  certificates:
+    image: caddy:2.11-alpine
+    depends_on: [caddy]
+    environment:
+      DOMAIN: ${DOMAIN}
+      TLS_MODE: ${TLS_MODE:-}
+    volumes:
+      - caddy:/data:ro
+      - certificates:/certificates
+    command:
+      - sh
+      - -ec
+      - |
+        cat /etc/ssl/certs/ca-certificates.crt > /tmp/all.crt
+        case "$$TLS_MODE:$$DOMAIN" in
+          internal:* | *.localhost)
+            root=/data/caddy/pki/authorities/local/root.crt
+            until [ -s "$$root" ]; do sleep 1; done
+            cat "$$root" >> /tmp/all.crt ;;
+        esac
+        install -m 644 /tmp/all.crt /certificates/all.crt
+
+  dex:
+    image: ghcr.io/dexidp/dex:v2.46.1
+    restart: unless-stopped
+    environment:
+      DOMAIN: ${DOMAIN}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:?run setup.sh first}
+      ADMIN_PASSWORD_HASH: ${ADMIN_PASSWORD_HASH:?run setup.sh first}
+      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:?run setup.sh first}
+    volumes:
+      - ./dex.yaml:/etc/dex/config.yaml:ro
+    command: ["dex", "serve", "/etc/dex/config.yaml"]
+
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: status
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: status
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U status -d status"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  migrate:
+    <<: *app
+    build: ..
+    pull_policy: missing
+    restart: "no"
+    environment: *database
+    command: ["migrate"]
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  # Lets the account in .env administer every page. Its id is fixed in dex.yaml.
+  admin:
+    <<: *app
+    restart: "no"
+    environment: *database
+    command: ["status-admin", "admin", "grant", "CiQ1ZjBjN2M1Mi02ZjBlLTRhNTMtOWQxYi02ZjdhMmYxZjdhMTASBWxvY2Fs"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  # An empty first page, so the address shows something at once. Rename it in the admin.
+  first-page:
+    image: postgres:16-alpine
+    restart: "no"
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+    command:
+      - psql
+      - --host=postgres
+      - --username=status
+      - --dbname=status
+      - --set=ON_ERROR_STOP=1
+      - --command=INSERT INTO pages (slug, name) SELECT 'status', 'Status' WHERE NOT EXISTS (SELECT FROM pages)
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  web:
+    <<: *app
+    command: ["web"]
+    environment:
+      <<: *database
+      ORIGIN: https://${DOMAIN}
+      STATUS_PAGE_PUBLIC_URL: https://${DOMAIN}
+      STATUS_PAGE_ROOT_SLUG: ${ROOT_PAGE:-status}
+      STATUS_PAGE_SESSION_KEY: ${SESSION_KEY:?run setup.sh first}
+      STATUS_PAGE_OIDC_ISSUER: https://${DOMAIN}/dex
+      STATUS_PAGE_OIDC_AUTHORIZE_ENDPOINT: https://${DOMAIN}/dex/auth
+      STATUS_PAGE_OIDC_TOKEN_ENDPOINT: https://${DOMAIN}/dex/token
+      STATUS_PAGE_OIDC_JWKS_URI: https://${DOMAIN}/dex/keys
+      STATUS_PAGE_OIDC_CLIENT_ID: statuspage
+      STATUS_PAGE_OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET}
+      STATUS_PAGE_OIDC_REDIRECT_URI: https://${DOMAIN}/auth/callback
+      # Only Caddy can reach this container, and it reports the visitor's address.
+      STATUS_PAGE_TRUSTED_PROXIES: 10.0.0.0/8,172.16.0.0/12,192.168.0.0/16
+      # Set to 1 once the SMTP settings below are filled in.
+      STATUS_PAGE_PUBLIC_SUBSCRIBE: ${PUBLIC_SUBSCRIBE:-}
+      NODE_EXTRA_CA_CERTS: /certificates/all.crt
+    volumes:
+      - certificates:/certificates:ro
+    depends_on:
+      admin: { condition: service_completed_successfully }
+      first-page: { condition: service_completed_successfully }
+      certificates: { condition: service_completed_successfully }
+      dex: { condition: service_started }
+
+  service:
+    <<: *app
+    command: ["service"]
+    stop_grace_period: 45s
+    environment:
+      <<: *database
+      STATUS_PAGE_PUBLIC_URL: https://${DOMAIN}
+      STATUS_PAGE_SUBSCRIBER_TOKEN_KEY_ENV: SUBSCRIBER_KEY
+      SUBSCRIBER_KEY: ${SUBSCRIBER_KEY:?run setup.sh first}
+      STATUS_PAGE_MAIL_DISABLED: ${MAIL_DISABLED-1}
+      STATUS_PAGE_MAIL_FROM: ${MAIL_FROM:-}
+      STATUS_PAGE_SMTP_HOST: ${SMTP_HOST:-}
+      STATUS_PAGE_SMTP_USERNAME: ${SMTP_USERNAME:-}
+      STATUS_PAGE_SMTP_PASSWORD_ENV: ${SMTP_USERNAME:+SMTP_PASSWORD}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+volumes:
+  caddy:
+  certificates:
+  postgres:

@@ -34,6 +34,17 @@ describe.skipIf(!enabled)("incident webhooks — PostgreSQL 16", () => {
     expect(JSON.stringify(audits)).not.toMatch(/test-signing-secret|replacement-signing-secret/);
   });
 
+  it("takes a chat address without a secret, and hides it on readback", async () => {
+    const p = await h.page();
+    const path = `${endpoint(p.id)}/webhook`;
+    const { signing_secret: _, ...unsigned } = config;
+    expect((await h.call(path, "PUT", unsigned)).status).toBe(422);
+    const set = await h.call(path, "PUT", { url: "https://discord.com/api/webhooks/1/example" });
+    expect([set.status, await set.json()]).toEqual(
+      [200, { url: "https://discord.com/api/webhooks/[redacted]", secret_set: true }]);
+    expect((await h.call(path, "PUT", { url: "https://api.telegram.org/bot1:example/sendMessage" })).status).toBe(400);
+  });
+
   it("keeps the previous secret signing for 24 hours when only the secret changes", async () => {
     const p = await h.page();
     const path = `${endpoint(p.id)}/webhook`;

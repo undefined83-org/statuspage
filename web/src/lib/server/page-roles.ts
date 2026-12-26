@@ -7,7 +7,7 @@
 //   owner   also changes the page's settings, components (not their probes), templates, metrics,
 //           subscribers, webhook, notifications and roles, and reads its activity.
 // A page the user has no row on answers 404, so its existence does not leak.
-// Creating or deleting pages, adding probe sources and managing API keys stay
+// Creating or deleting pages, reading or changing probe sources and managing API keys stay
 // with global admins. Page owners see role holders by user id only: a user's
 // email and name come from their sign-in and are shown to global admins.
 import type { Principal } from "./auth";
@@ -30,7 +30,9 @@ function adminOnly(path: string, verb: string): boolean {
     path.startsWith("/tokens/") ||
     // A probe source makes the worker connect wherever its config says, from
     // inside the cluster: not something a page-scoped user may point.
-    /^\/components\/[^/]+\/sources$/.test(path) ||
+    // Its config can also name internal addresses, so reading it is global too.
+    /^\/(components|pages)\/[^/]+\/sources$/.test(path) ||
+    path.startsWith("/sources/") ||
     (path === "/pages" && verb === "POST") ||
     (/^\/pages\/[^/]+$/.test(path) && verb === "DELETE")
   );

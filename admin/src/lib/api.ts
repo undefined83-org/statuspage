@@ -11,6 +11,7 @@ export type ComponentSummary = z.output<typeof s.ComponentSummary>;
 export type IncidentSummary = z.output<typeof s.IncidentSummary>;
 export type MaintenanceSummary = z.output<typeof s.MaintenanceSummary>;
 export type IncidentTemplate = z.output<typeof s.IncidentTemplate>;
+export type Source = z.output<typeof s.SourceSummary>;
 export type PageDetail = z.output<typeof s.PageDetail>;
 export type NotificationRow = z.output<typeof s.NotificationRow>;
 export type NotificationState = NotificationRow['state'];

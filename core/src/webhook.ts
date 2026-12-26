@@ -22,6 +22,8 @@ export async function resolveWebhook(raw: string, signal = AbortSignal.timeout(5
   const url = URL.parse(raw);
   if (!url || url.protocol !== 'https:' || url.username || url.password || url.hash)
     throw new Error('Webhook URL must use HTTPS without credentials or a fragment');
+  if (chatReceiver(url) === 'telegram' && !url.searchParams.get('chat_id'))
+    throw new Error('Telegram URL must end with ?chat_id= and the id of the chat');
 
   const host = url.hostname.replace(/^\[|\]$/g, '');
   const family = isIP(host);
@@ -78,12 +80,22 @@ export async function enqueueIncidentWebhook(
   );
 }
 
-// Incoming webhook paths contain a write credential. Never echo them to API clients.
-export function isSlackReceiver(url: URL) {
-  return url.origin === 'https://hooks.slack.com' && url.pathname.startsWith('/services/');
+/** The chat service behind a receiver's address; null for a receiver of the standard JSON. */
+export function chatReceiver(url: URL): 'slack' | 'discord' | 'telegram' | null {
+  if (url.origin === 'https://hooks.slack.com' && url.pathname.startsWith('/services/')) return 'slack';
+  if (/^https:\/\/discord(app)?\.com$/.test(url.origin) && url.pathname.startsWith('/api/webhooks/')) return 'discord';
+  if (url.origin === 'https://api.telegram.org' && /^\/bot[^/]+\/sendMessage$/.test(url.pathname)) return 'telegram';
+  return null;
 }
 
 export function receiverSummary(receiver: { url: string; secret_set: boolean }) {
   const url = new URL(receiver.url);
-  return isSlackReceiver(url) ? { ...receiver, url: url.origin + '/services/[redacted]' } : receiver;
+  // These addresses contain a write credential. Never echo them to API clients.
+  const path = {
+    slack: '/services/[redacted]',
+    discord: '/api/webhooks/[redacted]',
+    telegram: '/bot[redacted]/sendMessage' + url.search,
+  };
+  const chat = chatReceiver(url);
+  return chat ? { ...receiver, url: url.origin + path[chat] } : receiver;
 }

@@ -7,6 +7,8 @@ import { HttpError, json, text } from "./http";
 import { page_path, root_slug } from "./root";
 import { public_headers, public_method, type PublicRoute } from "./public-http";
 export { public_route, public_error } from "./public-http";
+import { status_badge, xml_escape } from "./badge";
+export { xml_escape };
 
 // Statuspage has no unknown component state. Keep it visibly non-operational.
 export function statuspage_state(
@@ -242,11 +244,6 @@ async function recorded_ids(db: Queryable, page_id: string, now: Date, ids: stri
   )).rows.map((r) => r.id as string));
 }
 // XML 1.0 permits tabs/newlines, but excludes other controls and lone surrogates.
-export function xml_escape(value: string): string {
-  return value.replace(/[^\u0009\u000a\u000d\u0020-\ud7ff\ue000-\ufffd\u{10000}-\u{10ffff}]/gu, "")
-    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;").replace(/'/g, "&apos;");
-}
 export function incident_feed(
   format: "history.rss" | "history.atom",
   page: { name: string; url: string; updated_at: string }, entries: PublicIncident[],
@@ -277,11 +274,22 @@ export async function public_status(
   const feed = endpoint === "history.rss" || endpoint === "history.atom";
   const result: Record<string, unknown> = { page };
   if (endpoint === "summary.json" || endpoint === "components.json") result.components = visible;
-  if (endpoint === "summary.json" || endpoint === "status.json") {
+  const component = endpoint === "badge.svg" ? new URL(request.url).searchParams.get("component") : null;
+  if (component !== null) {
+    const found = visible.find((c) => c.id === component);
+    if (!found) throw new HttpError(404);
+    const svg = status_badge(found.name, found.status.replaceAll("_", " "), found.status);
+    return text(request.method === "HEAD" ? "" : svg, 200, public_headers(endpoint, true));
+  }
+  if (endpoint === "summary.json" || endpoint === "status.json" || endpoint === "badge.svg") {
     const impacts = (await db.query(
       "SELECT impact FROM incidents WHERE page_id=$1 AND status<>'resolved' AND withdrawn_at IS NULL", [p.id],
     )).rows.map((i) => i.impact);
     const overall = overall_from(statuses, impacts);
+    if (endpoint === "badge.svg") {
+      const svg = status_badge(p.name, overall.title, overall.status);
+      return text(request.method === "HEAD" ? "" : svg, 200, public_headers(endpoint, true));
+    }
     result.status = { indicator: statuspage_state("indicator", overall.status), description: overall.title };
   }
   if (feed || endpoint === "summary.json" || endpoint.startsWith("incidents")) {

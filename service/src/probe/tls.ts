@@ -1,5 +1,6 @@
 import { connect } from 'node:tls';
 import { isIP } from 'node:net';
+import { isRefusedHost, probeLookup } from '../../../core/src/probe_target.ts';
 import { up, degraded, down, err, type CheckResult } from './result.ts';
 export function mapExpiry(
   latency: number,
@@ -29,6 +30,7 @@ export async function probe(
     Number(port) > 65535
   )
     return err('bad tls config');
+  if (isRefusedHost(host)) return err('tls target not allowed');
   const start = performance.now();
   return new Promise((resolve) => {
     // Trust/expiry checks are intentionally bypassed only here. TLS handshake
@@ -36,6 +38,7 @@ export async function probe(
     const socket = connect({
       host,
       port: port as number,
+      lookup: probeLookup,
       servername: isIP(host) ? undefined : host,
       rejectUnauthorized: false,
     });

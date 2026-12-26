@@ -25,6 +25,7 @@ export const OVERRIDE_STATUS = [
   "major_outage",
   "maintenance",
 ] as const;
+export const SOURCE_KIND = ["http", "tcp", "tls", "dns"] as const;
 export const COMPONENT_STATUS = [...OVERRIDE_STATUS, "unknown"] as const;
 export const MAINTENANCE_STATUS = ["scheduled", "in_progress", "verifying", "completed"] as const;
 export const NOTIFICATION_STATE = ["pending", "sending", "sent", "failed", "cancelled"] as const;
@@ -78,6 +79,14 @@ export const SourceCreateRequest = z.looseObject({
   ]),
   interval_seconds: Int32.nullish(),
   timeout_ms: Int32.nullish(),
+});
+export const SourcePatchRequest = z.looseObject({
+  /** Replaces the whole config. */
+  config: z.record(z.string(), z.unknown()).optional(),
+  interval_seconds: Int32.nullish(),
+  timeout_ms: Int32.nullish(),
+  /** false stops the check and keeps its history. */
+  enabled: z.boolean().nullish(),
 });
 export const ComponentStatusRequest = z.looseObject({
   /** One of the override statuses, or null to clear the override. */
@@ -164,6 +173,26 @@ export const PageDetail = PageSummary.extend({
   incidents: z.array(IncidentSummary),
   maintenances: z.array(MaintenanceSummary),
 });
+export const SourceSummary = z.object({
+  id: Id,
+  component_id: Id,
+  kind: z.enum(SOURCE_KIND),
+  /** As stored; its shape depends on the kind. */
+  config: z.unknown(),
+  interval_seconds: z.number().int(),
+  timeout_ms: z.number().int(),
+  enabled: z.boolean(),
+  /** The latest result, or null before the first check. */
+  last_check: z
+    .object({
+      status: z.enum(OVERRIDE_STATUS),
+      latency_ms: z.number().int().nullable(),
+      observed_at: Timestamp,
+      detail: z.record(z.string(), z.unknown()).nullable(),
+    })
+    .nullable(),
+});
+export const SourceList = z.array(SourceSummary);
 export const ComponentStatusResult = z.object({ status: z.enum(COMPONENT_STATUS) });
 export const IncidentTemplate = z.object({
   id: Id,
@@ -258,7 +287,8 @@ export const VisibilityRequest = z.looseObject({ public: z.boolean() });
 export const WebhookRequest = z.looseObject({
   /** An https URL that resolves to a public address. */
   url: z.string(),
-  signing_secret: z.string(),
+  /** Required, except for a Slack, Discord or Telegram address. */
+  signing_secret: z.string().optional(),
 });
 export const SubscriberCsv = z.string().meta({
   description: "CSV with a header row naming an `email` column; at most the import row limit.",

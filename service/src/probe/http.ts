@@ -7,6 +7,7 @@ import {
   type ProbeStatus as Status,
 } from '../../../core/src/http_assertion.ts';
 import { evaluate as evaluateContabo } from '../../../core/src/contabo_status.ts';
+import { isRefusedHost, probeLookup, ProbeTargetRefused } from '../../../core/src/probe_target.ts';
 export const parseAssertion = parse_http_assertion;
 /** Hard cap on buffered HTTP probe response bodies to prevent OOM DoS from oversized streams. */
 export const MAX_BODY_BYTES = 2 * 1024 * 1024;
@@ -121,6 +122,7 @@ export async function probe(
   }
   if (!['http:', 'https:'].includes(url.protocol))
     return err('http error: invalid URL scheme');
+  if (isRefusedHost(url.hostname)) return err('http target not allowed');
   return new Promise((resolve) => {
     let done = false,
       connected = false;
@@ -134,7 +136,11 @@ export async function probe(
     let onTimeout = (): void => finish(err('http timeout'));
     const request = (url.protocol === 'https:' ? https : http).request(
       url,
-      { method, headers: { 'User-Agent': 'status-page-prober/0.1' } },
+      {
+        method,
+        headers: { 'User-Agent': 'status-page-prober/0.1' },
+        lookup: probeLookup,
+      },
       (response) => {
         connected = true;
         const code = response.statusCode ?? 0,
@@ -217,7 +223,13 @@ export async function probe(
     );
     request.on('error', (e) =>
       finish(
-        err(connected ? `http error: ${e.message}` : 'http connect failed'),
+        err(
+          connected
+            ? `http error: ${e.message}`
+            : e instanceof ProbeTargetRefused
+              ? 'http target not allowed'
+              : 'http connect failed',
+        ),
       ),
     );
     const timer = setTimeout(

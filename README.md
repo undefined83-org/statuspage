@@ -4,7 +4,27 @@ Self-host a public status page with scheduled maintenance, incident history,
 uptime charts, RSS and Atom feeds, and a REST API. A separate service runs
 health checks and delivers notifications.
 
+- Health checks that confirm an outage with several attempts before they report it
+- Incidents by hand, from the admin screen or through the REST API
+- One-off and recurring maintenance windows
+- Updates by email, RSS, Atom, webhook, Slack, Discord and Telegram
+- A status badge for your README or website
+- Sign-in through any OpenID Connect provider
+
 [Documentation](docs/src/content/docs/) · [Public source](https://github.com/undefined83-org/statuspage)
+
+## Self-host
+
+One machine with Docker is enough. This starts the page with its checks, a sign-in and HTTPS:
+
+```sh
+cd self-host
+sh setup.sh status.example.com you@example.com   # without arguments: try it on https://status.localhost
+docker compose up -d
+```
+
+See [Self-host](docs/src/content/docs/getting-started/self-host.md) for updates, backups, mail
+and other sign-in providers.
 
 ## Run the demo
 
@@ -37,7 +57,7 @@ processes share database and domain logic in core. See the [OpenAPI specificatio
 ## TypeScript admin CLI
 
 ```sh
-status-admin token create --name nextao-reader --scope read --page <page-id-or-slug> \
+status-admin token create --name agent-reader --scope read --page <page-id-or-slug> \
   [--expires YYYY-MM-DD] [--actor <operator>]
 status-admin token create --name sre-isolated --scope incident:write --page <page-id-or-slug> \
   --reporter-agent-id <agent-id> --reporter-name SRE [--expires YYYY-MM-DD] [--actor <operator>]
@@ -55,7 +75,7 @@ behavior and cannot access this API. Reporter flags remain `incident:write` only
 The secret is printed once; retain it privately.
 
 
-## Scheduled and recurring maintenance (status-page#25)
+## Scheduled and recurring maintenance
 
 A maintenance is a ONE-OFF window (the operator moves it scheduled → in
 progress → verifying → completed) or a SERIES: the same create/update calls
@@ -86,7 +106,7 @@ with an `rrule`, where `scheduled_start`..`scheduled_end` is the first window.
   [docs/KENER-MAINTENANCE-IMPORT.md](docs/KENER-MAINTENANCE-IMPORT.md).
   Decision record: [ADR-0003](docs/adr/0003-recurring-maintenance.md).
 
-## Email notifications (status-page#19)
+## Email notifications
 
 Subscribers sign up per page with double opt-in and choose components (or the
 whole page); verified subscribers are emailed when an incident is created,

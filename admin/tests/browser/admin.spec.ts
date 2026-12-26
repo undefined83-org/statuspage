@@ -59,6 +59,17 @@ const pageDetail = {
 	]
 };
 
+const source = {
+	id: '80000000-0000-4000-8000-000000000001',
+	component_id: '20000000-0000-4000-8000-000000000001',
+	kind: 'http',
+	config: { url: 'https://api.example.com/health', body_contains: 'ok' },
+	interval_seconds: 60,
+	timeout_ms: 5000,
+	enabled: true,
+	last_check: { status: 'major_outage', latency_ms: null, observed_at: '2099-07-10T02:00:00Z', detail: { http_status: 503, expect_status: null, expect_status_in: null, reason: 'status assertion failed' } }
+};
+
 const incidentTemplates = [
 	{
 		id: '50000000-0000-4000-8000-000000000001',
@@ -145,6 +156,7 @@ async function answerWrite(route: Route) {
 	}
 	if (op.status === 204) return route.fulfill({ status: 204 });
 	const replies: Record<string, unknown> = {
+		updateSource: source,
 		setComponentStatus: { status: 'operational' },
 		retryFailedNotifications: { retried: 1 },
 		retryNotification: { id: path.split('/')[2], state: 'pending' },
@@ -161,6 +173,7 @@ async function mockWorkspace(page: Page) {
 		if (request.method() === 'GET' && path === '/api/v1/pages/10000000-0000-4000-8000-000000000001') return json(route, pageDetail);
 		if (request.method() === 'GET' && path === '/api/v1/pages/10000000-0000-4000-8000-000000000001/notifications') return json(route, notificationsView);
 		if (request.method() === 'GET' && path === '/api/v1/pages/10000000-0000-4000-8000-000000000001/incident-templates') return json(route, incidentTemplates);
+		if (request.method() === 'GET' && path === '/api/v1/pages/10000000-0000-4000-8000-000000000001/sources') return json(route, [source]);
 		if (request.method() !== 'GET') return answerWrite(route);
 		return route.fulfill({ status: 404, body: 'not found' });
 	});
@@ -270,6 +283,55 @@ test('a recurring maintenance is created, shown and ended with its rule', async 
 		['POST', '/api/v1/pages/10000000-0000-4000-8000-000000000001/maintenances', 'FREQ=WEEKLY;BYDAY=SU', 'scheduled'],
 		['PATCH', '/api/v1/maintenances/40000000-0000-4000-8000-000000000002', 'FREQ=DAILY', 'completed']
 	]);
+});
+
+test('checks are listed, added, changed and stopped on screen', async ({ page }) => {
+	const sent: [string, string, unknown][] = [];
+	await mockWorkspace(page);
+	page.on('request', (request) => {
+		if (request.method() !== 'GET') sent.push([request.method(), new URL(request.url()).pathname, request.postDataJSON()]);
+	});
+	await page.goto('./');
+	const components = page.getByRole('region', { name: 'Components' });
+	await components.getByText('1 check').click();
+	await expect(components.getByText('https://api.example.com/health')).toBeVisible();
+	await expect(components.getByText('Website or API · every 1 minute')).toBeVisible();
+	await expect(components.getByText(/^Failed at .*: HTTP status 503$/)).toBeVisible();
+
+	// The part of the config the form does not show is kept.
+	await components.getByRole('button', { name: 'Edit' }).click();
+	const edit = components.getByRole('form', { name: 'Edit' });
+	await edit.getByLabel('Address').fill('https://api.example.com/ready');
+	await edit.getByLabel('Check every').selectOption({ label: '5 minutes' });
+	await edit.getByRole('button', { name: 'Save' }).click();
+	await expect(page.getByRole('status')).toContainText('Check saved.');
+	await components.getByRole('button', { name: 'Stop' }).click();
+	await expect(page.getByRole('status')).toContainText('Its history is kept.');
+
+	await components.getByRole('button', { name: 'Add check' }).click();
+	const add = components.getByRole('form', { name: 'Add check' });
+	await add.getByLabel('What to check').selectOption({ label: 'Port' });
+	await add.getByLabel('Host').fill('db.example.com');
+	await add.getByRole('button', { name: 'Add check' }).click();
+	await expect(add.getByLabel('Port', { exact: true })).toHaveJSProperty('validity.valueMissing', true);
+	await add.getByLabel('Port', { exact: true }).fill('5432');
+	await add.getByRole('button', { name: 'Add check' }).click();
+	await expect(page.getByRole('status')).toContainText('Check added.');
+	await expect(add).toBeHidden();
+	expect(sent).toEqual([
+		['PATCH', `/api/v1/sources/${source.id}`, { config: { url: 'https://api.example.com/ready', body_contains: 'ok' }, interval_seconds: 300 }],
+		['PATCH', `/api/v1/sources/${source.id}`, { enabled: false }],
+		['POST', `/api/v1/components/${source.component_id}/sources`, { kind: 'tcp', config: { host: 'db.example.com', port: 5432 }, interval_seconds: 60 }]
+	]);
+});
+
+test('an account that may not see checks gets no checks list and no error', async ({ page }) => {
+	await mockWorkspace(page);
+	await page.route('**/api/v1/pages/*/sources', (route) => route.fulfill({ status: 403, body: '' }));
+	await page.goto('./');
+	await expect(page.getByRole('region', { name: 'Notifications' }).getByText('Failed', { exact: true })).toBeVisible();
+	await expect(page.getByText('1 check')).toHaveCount(0);
+	await expect(page.getByRole('alert')).toHaveCount(0);
 });
 
 test('failed subscriber notifications are visible and can be retried or cancelled', async ({ page }) => {
@@ -506,7 +568,7 @@ test('sign out sends POST /auth/logout instead of GET', async ({ page }) => {
 		methods.push(route.request().method());
 		await route.fulfill({ status: 204 });
 	});
-	await page.route('**/', (route) => route.fulfill({ status: 200, contentType: 'text/html', body: 'ok' }));
+	await page.route((url) => url.pathname === '/', (route) => route.fulfill({ status: 200, contentType: 'text/html', body: 'ok' }));
 	await page.goto('./');
 	await page.getByRole('button', { name: 'Sign out' }).click();
 	await expect.poll(() => methods).toEqual(['POST']);

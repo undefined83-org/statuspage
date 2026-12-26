@@ -18,12 +18,14 @@ FROM dependencies AS build
 COPY core core
 COPY service service
 COPY web web
-COPY public/static/status.css public/static/status.css
+COPY public/static public/static
 COPY admin admin
 COPY db/migrations db/migrations
 RUN npm run check --workspace core && npm run check --workspace service
 RUN npm run build --workspace web && npm run build --workspace admin
 RUN test -f web/build/index-http.js && test -f admin/build/index.html
+# A checkout made under a strict umask must still be readable by the runtime user.
+RUN chmod -R a+rX core service web/build admin/build db public
 
 FROM ${NODE_IMAGE} AS production-dependencies
 WORKDIR /app
@@ -58,7 +60,7 @@ COPY --from=build /app/web/build web/build
 COPY --from=build /app/admin/build admin
 COPY --from=build /app/db/migrations db/migrations
 # The stylesheet and its self-hosted fonts (no third-party font CDN under the CSP).
-COPY public/static/ public/static/
+COPY --from=build /app/public/static/ public/static/
 COPY --from=build /app/web/build/embed/status-embed.js public/static/status-embed.js
 ENV PATH=/nodejs/bin:/usr/local/bin:/usr/bin:/bin NODE_ENV=production HOST=0.0.0.0 PORT=8080 ADMIN_DIR=/app/admin PUBLIC_STATIC_DIR=/app/public/static
 USER 1000:1000

@@ -4,12 +4,14 @@ const endpoints = new Set([
   "summary.json", "status.json", "components.json", "incidents.json",
   "incidents/unresolved.json", "scheduled-maintenances.json",
   "scheduled-maintenances/upcoming.json", "scheduled-maintenances/active.json",
+  "badge.svg",
 ]);
 export type PublicRoute = { slug: string | null; endpoint: string };
 export function public_route(path: string): PublicRoute | null {
   const api = /^(?:\/([^/]+))?\/api\/v2(?:\/(.*))?$/.exec(path);
   const feed = /^(?:\/([^/]+))?\/(history\.(?:rss|atom))$/.exec(path);
-  const match = api ?? feed;
+  const badge = /^(?:\/([^/]+))?\/(badge\.svg)$/.exec(path);
+  const match = api ?? feed ?? badge;
   if (!match) return null;
   let slug = null;
   if (match[1]) {
@@ -25,7 +27,9 @@ export const public_headers = (endpoint: string, ok: boolean) => ({
     ? "application/rss+xml; charset=utf-8"
     : endpoint === "history.atom"
       ? "application/atom+xml; charset=utf-8"
-      : "application/json; charset=utf-8",
+      : endpoint === "badge.svg"
+        ? "image/svg+xml; charset=utf-8"
+        : "application/json; charset=utf-8",
 });
 export function public_error(error: unknown): Response {
   const e = error instanceof HttpError ? error : new HttpError(503, "Source unavailable");

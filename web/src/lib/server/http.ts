@@ -116,6 +116,12 @@ export function required(
     );
 }
 
+/** An optional number; null and undefined mean "use the default". */
+export function within(value: number | null | undefined, name: string, min: number, max: number) {
+  if (value != null && (value < min || value > max))
+    throw new HttpError(400, `${name} must be from ${min} to ${max}`);
+}
+
 export const notFound = (name: string): never => {
   throw new HttpError(404, `${name} not found`);
 };

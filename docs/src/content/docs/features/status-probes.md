@@ -27,7 +27,7 @@ sequenceDiagram
     participant W as web
     S->>DB: enqueue sources whose next_due_at has passed, move next_due_at by interval
     P->>DB: claim up to 16 due checks (SKIP LOCKED)
-    P->>P: run probe, retry once if it is down
+    P->>P: run probe, repeat after 1 s and 4 s while it is down
     P->>DB: write component_checks_history row
     P->>DB: reconcile component: override, else worst latest result
     DB-->>W: NOTIFY page_events (only if the status changed)
@@ -45,17 +45,23 @@ sequenceDiagram
 |---|---|---|
 | `interval_seconds` | 60 | Time between checks of a source |
 | `timeout_ms` | 5000 | Per attempt; a timed-out attempt is down |
-| Retry | 1 | A down result is retried once immediately; the second result is kept |
+| Confirmation | 2 repeats, after 1 s and 4 s | A down result counts only if every attempt is down, so a blip of a second or two changes nothing. The first attempt that is not down is kept. A repeat that could end more than 50 s after the check began is skipped, which matters when `timeout_ms` is above 14000 |
 | Concurrency | 16 per claim pass, every 1 s | Several service replicas share the queue safely |
 | Stale claim | 60 s | A check claimed by a crashed worker is picked up again |
 | `enabled` | true | A disabled source is ignored by reconciliation. A component whose sources are all disabled (and that has no override) is hidden from the public page |
 | User-Agent | `status-page-prober/0.1` | Sent on HTTP checks |
 
+HTTP, TCP and TLS checks may reach private and loopback addresses, so they can watch services
+inside your own network. They never connect to link-local addresses (which include the cloud
+metadata service `169.254.169.254`), multicast, broadcast or `0.0.0.0`. The name is checked when
+the connection is made, and such a check is down with `target not allowed` or
+`target address is not allowed` in `detail.error`.
+
 Probes report only `operational`, `degraded` or `major_outage`. `partial_outage` and
 `maintenance` come from overrides. A component with no result yet is `unknown`, which the
 public API shows as `degraded_performance` so it never looks healthy by accident.
 
-A source's `config` is not validated when it is created. A malformed config produces a
+A source's `config` is not validated when it is created or changed through the API. A malformed config produces a
 `major_outage` result with `detail.error` (`bad http config`, `bad tcp config`,
 `bad http assertion: …`, `unsupported dns record type …`).
 

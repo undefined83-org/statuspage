@@ -68,7 +68,7 @@ export async function complete(
 export async function processCheck(
   db: Queryable,
   check: ClaimedCheck,
-  retries = 1,
+  waits?: readonly number[],
 ): Promise<void> {
   if (!SOURCE_KINDS.includes(check.kind as SourceKind)) {
     log.warn(
@@ -82,7 +82,7 @@ export async function processCheck(
     check.kind as SourceKind,
     check.config,
     Math.max(0, check.timeout_ms),
-    retries,
+    waits,
   );
   if (await complete(db, check, result))
     await reconcileComponent(db, check.component_id);

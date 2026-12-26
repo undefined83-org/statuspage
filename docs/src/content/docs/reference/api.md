@@ -10,9 +10,10 @@ page served at the bare host; prefix `/<slug>` for any other page. The `status-a
 on its own page: [CLI](/reference/cli/).
 
 Every response carries security headers (CSP, HSTS, `X-Frame-Options: DENY`, `nosniff`).
-Rate limits are per client IP, in fixed windows: 60 requests per 30 seconds for everything
-(counted by each server instance); additionally 10 per 10 seconds for `/api/v1` and
-`/api/nextao/v1`, and 5 per minute for subscribing (both counted once across all instances).
+Rate limits are per client IP, in fixed windows: 60 requests per 30 seconds
+(counted by each server instance), and a separate budget of 60 per 10 seconds for `/api/v1` and
+`/api/nextao/v1`. Subscribing is limited to 5 per minute as well. The last two are counted once
+across all instances.
 Over the limit: `429` with `retry-after`, the seconds until the window ends.
 
 ## Health
@@ -55,6 +56,7 @@ Statuspage-compatible, anonymous, `GET` and `HEAD` only (`405` otherwise),
 | `GET /api/v2/scheduled-maintenances/upcoming.json` | `page`, `scheduled_maintenances` |
 | `GET /api/v2/scheduled-maintenances/active.json` | `page`, `scheduled_maintenances` |
 | `GET /history.rss`, `GET /history.atom` | Incident feed (`application/rss+xml`, `application/atom+xml`) |
+| `GET /badge.svg`, `GET /badge.svg?component=<id>` | Status badge (`image/svg+xml`); `404` for a component that is not on the page |
 
 Component statuses: `operational`, `degraded_performance`, `partial_outage`,
 `major_outage`, `under_maintenance`. Errors: `404` unknown page or endpoint, `503`
@@ -105,7 +107,9 @@ remove the page's audit log and are recorded in `page_deletions` instead.
 | `PATCH /api/v1/pages/<page-id>` | `name?` (1–255 characters; runs of whitespace collapse to one space; no NUL) | The page, as `GET` returns it. The slug never changes; open status pages reload |
 | `DELETE /api/v1/pages/<page-id>?confirm=<slug>` | `confirm`: the page's slug, exactly (a page with an empty slug, which creation no longer allows, is confirmed by its id) | `200` `{"page_id","slug","name","created_at","deleted_by","deleted_at","removed"}`, where `removed` counts the components, component groups, incidents, maintenances, subscribers, metrics, incident templates, API keys, webhooks and audit entries deleted with the page. This cannot be undone: the page's audit log, its API keys with who created and revoked them, and its notification outbox (the record of sent and failed mail and webhooks) are deleted too; only the returned record is kept, in `page_deletions`. A notification a worker picked up before the delete may still be sent after it returns. A missing or different `confirm` is `400`; the page set as `STATUS_PAGE_ROOT_SLUG` is `409` `page_is_root`; an unknown page is `404`. Open status pages reload |
 | `POST /api/v1/pages/<page-id>/components` | `name`, `description?`, `group?` (name; created if new) | `201 {"id"}` |
-| `POST /api/v1/components/<component-id>/sources` | `kind` (`http`/`tcp`/`tls`/`dns`), `config` (object), `interval_seconds?` (60), `timeout_ms?` (5000) | `201 {"id"}`. Global admins only |
+| `POST /api/v1/components/<component-id>/sources` | `kind` (`http`/`tcp`/`tls`/`dns`), `config` (object), `interval_seconds?` (5–86400, default 60), `timeout_ms?` (100–60000, default 5000) | `201 {"id"}`. Global admins only |
+| `GET /api/v1/pages/<page-id>/sources` | — | `[{"id","component_id","kind","config","interval_seconds","timeout_ms","enabled","last_check"}]`. `last_check` is `{"status","latency_ms","observed_at","detail"}`, or `null` before the first result. Global admins only |
+| `PATCH /api/v1/sources/<source-id>` | Any of `config` (object; replaces the whole config), `interval_seconds`, `timeout_ms`, `enabled` | The check, as the list returns it. It runs again at once. `"enabled": false` stops it and keeps its history. Global admins only |
 | `PATCH /api/v1/components/<component-id>` | Any of `name` (1–255, whitespace collapsed), `description` (up to 2000 characters after trimming; `null` or blank clears), `group` (an existing group by exact name, else the whitespace-collapsed name, created if new; `null` ungroups), `position` (0–100000; `null` keeps it). No NUL in any text | `{"id","name","description","group","position"}`; unchanged fields write nothing; a group or position change makes open status pages reload |
 | `DELETE /api/v1/components/<component-id>` | — | `204`; its probes go with it and open status pages reload. `409 component_has_history: <kinds>` while it has uptime or check history, incidents, maintenance, or confirmed or pending subscriptions |
 | `PUT /api/v1/components/<component-id>/visibility` | `public` (`true`/`false`) | `{"id","public"}`. `false` takes the component off every public view (pages, aggregate status, uptime, history, JSON, feeds, mail copy); probes, uptime history and the admin readback (`"public"` on `GET /api/v1/pages/<page-id>`) stay. Audited; no subscriber mail |
@@ -128,7 +132,7 @@ remove the page's audit log and are recorded in `page_deletions` instead.
 | `DELETE /api/v1/maintenances/<maintenance-id>` | — | `204`; `400 maintenance_has_history` for a series with recorded occurrences |
 | `GET /api/v1/maintenances/<maintenance-id>/occurrences` | — | Recorded occurrences, newest 100, with the total |
 | `PUT /api/v1/maintenances/<maintenance-id>/visibility` | `public` (`true`/`false`) | `{"id","public"}`. `false` takes the maintenance and its recorded occurrences off every public view and stops its subscriber notices, including on later status changes; its status, recurrence and occurrence history stay. Audited |
-| `PUT /api/v1/pages/<page-id>/webhook` | `url` (HTTPS, public addresses), `signing_secret` (nonblank string, up to 4096 characters) | `200 {"url","secret_set":true}`; sets or replaces the receiver. A new secret for the same URL signs alongside the old one for 24 hours ([incidents](/features/incidents/)) |
+| `PUT /api/v1/pages/<page-id>/webhook` | `url` (HTTPS, public addresses), `signing_secret` (nonblank string, up to 4096 characters; not needed for a Slack, Discord or Telegram address) | `200 {"url","secret_set":true}`; sets or replaces the receiver. A new secret for the same URL signs alongside the old one for 24 hours ([incidents](/features/incidents/)) |
 | `GET /api/v1/pages/<page-id>/webhook` | — | `200 {"url","secret_set":true}` or `404` when absent |
 | `DELETE /api/v1/pages/<page-id>/webhook` | — | `204` or `404` when absent |
 | `GET /api/v1/pages/<page-id>/metrics` | — | `200` array of metrics with `last_point` (`{ts,value}` or null) |
@@ -201,7 +205,7 @@ of this page (from another page, or deleted since) returns `400`.
 
 See [Metrics](/features/metrics/) for the submission format and retention.
 
-Webhook configuration responses omit the signing secret and mask Slack incoming webhook paths as `/services/[redacted]`. Keep the original URL for future PUT requests. See [outbound webhooks](/features/incidents/#outbound-webhooks) for the payload and signature.
+Webhook configuration responses omit the signing secret and replace the secret part of a Slack, Discord or Telegram address with `[redacted]`. Keep the original URL for future PUT requests. See [outbound webhooks](/features/incidents/#outbound-webhooks) for the payload and signature.
 
 Recurrence errors are `400 <code>: <message>` with codes `rrule_empty`, `rrule_malformed`,
 `rrule_duplicate_part`, `rrule_missing_freq`, `rrule_unsupported_freq`,

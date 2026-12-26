@@ -1,11 +1,13 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onDestroy, onMount } from 'svelte';
 	import AffectedComponents from '$lib/components/AffectedComponents.svelte';
+	import ComponentChecks from '$lib/components/ComponentChecks.svelte';
 	import { m } from '$lib/paraglide/messages.js';
 	import type { z } from 'zod';
 	import {
 		api,
 		apiNoContent,
+		ApiError,
 		errorMessage,
 		schemas,
 		send,
@@ -16,12 +18,16 @@
 		type NotificationRow,
 		type NotificationsView,
 		type PageDetail,
-		type PageSummary
+		type PageSummary,
+		type Source
 	} from '$lib/api';
 
 	let pages = $state<PageSummary[]>([]);
 	let selectedPageId = $state('');
 	let detail = $state<PageDetail | null>(null);
+	/** Null when the account may not see checks (global admins only). */
+	let checks = $state<Source[] | null>(null);
+	let checkTimer: ReturnType<typeof setTimeout> | undefined;
 	let loading = $state(true);
 	let busy = $state(false);
 	let error = $state('');
@@ -147,9 +153,57 @@
 		}
 		await Promise.all([
 			loadNotifications(pageId, loadId, controller.signal),
-			loadTemplates(pageId, loadId, controller.signal)
+			loadTemplates(pageId, loadId, controller.signal),
+			loadChecks()
 		]);
 	}
+
+	async function loadChecks() {
+		const page = selectedPageId;
+		try {
+			const list = await api(`/pages/${page}/sources`, schemas.SourceList);
+			// Another page was chosen meanwhile: its own request answers for it.
+			if (page === selectedPageId) checks = list;
+		} catch (cause) {
+			if (page !== selectedPageId) return;
+			checks = null;
+			if (!(cause instanceof ApiError && cause.status === 403)) failAction(cause);
+		}
+	}
+
+	async function saveCheck(work: () => Promise<unknown>, message: string) {
+		let done = false;
+		await runAction(async () => {
+			await work();
+			done = true;
+			notice = message;
+			await refreshStatus();
+		});
+		// A changed check runs within seconds: show its result without a reload.
+		if (done) followChecks(selectedPageId, 6);
+		return done;
+	}
+
+	async function refreshStatus() {
+		const page = await api(`/pages/${selectedPageId}`, schemas.PageDetail);
+		if (detail?.id === page.id) detail = page;
+		await loadChecks();
+	}
+
+	function followChecks(page: string, times: number) {
+		clearTimeout(checkTimer);
+		if (!times) return;
+		checkTimer = setTimeout(async () => {
+			if (page !== selectedPageId) return;
+			try {
+				if (!busy) await refreshStatus();
+				followChecks(page, times - 1);
+			} catch (cause) {
+				failAction(cause);
+			}
+		}, 4000);
+	}
+	onDestroy(() => clearTimeout(checkTimer));
 
 	/** Optional: without templates the incident form works as before. */
 	async function loadTemplates(pageId = selectedPageId, loadId = detailLoadId, signal?: AbortSignal) {
@@ -510,10 +564,13 @@
 					<p class="empty">No components. Add the first monitored service.</p>
 				{:else}
 					<ul class="records">
-						{#each detail.components as component}
-							<li>
-								<div><strong>{component.name}</strong><small>{component.group || 'Ungrouped'} · {component.status}</small></div>
-								<label class="compact"><span class="sr-only">Status override for {component.name}</span><select value={component.status_override ?? ''} onchange={(event) => setComponentStatus(component.id, event.currentTarget.value)} disabled={busy}><option value="">Probe driven</option><option value="operational">Operational</option><option value="degraded">Degraded</option><option value="partial_outage">Partial outage</option><option value="major_outage">Major outage</option><option value="maintenance">Maintenance</option></select></label>
+						{#each detail.components as component (component.id)}
+							<li class="component">
+								<div><strong>{component.name}</strong><small>{component.group || 'Ungrouped'} · {component.status.replaceAll('_', ' ')}</small></div>
+								<label class="compact"><span class="sr-only">Status override for {component.name}</span><select value={component.status_override ?? ''} onchange={(event) => setComponentStatus(component.id, event.currentTarget.value)} disabled={busy}><option value="">{m.status_from_checks()}</option><option value="operational">Operational</option><option value="degraded">Degraded</option><option value="partial_outage">Partial outage</option><option value="major_outage">Major outage</option><option value="maintenance">Maintenance</option></select></label>
+								{#if checks}
+									<ComponentChecks {component} {busy} save={saveCheck} checks={checks.filter((check) => check.component_id === component.id)} />
+								{/if}
 							</li>
 						{/each}
 					</ul>
@@ -708,6 +765,8 @@
 	.records { list-style: none; margin: 0; padding: 0; border-block: 1px solid #e2e8f0; }
 	.records li { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .8rem 0; border-bottom: 1px solid #e2e8f0; }
 	.records li:last-child { border: 0; }
+	.records .component { flex-wrap: wrap; row-gap: 0; padding-bottom: .2rem; }
+	.component > div { flex: 1; min-width: 0; }
 	.records strong, .records small { display: block; }
 	.records small { margin-top: .2rem; text-transform: capitalize; }
 	.compact { min-width: 10rem; }

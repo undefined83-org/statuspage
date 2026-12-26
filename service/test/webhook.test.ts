@@ -1,6 +1,6 @@
 import { Webhook } from 'standardwebhooks';
 import { expect, it, vi } from 'vitest';
-import { isSlackReceiver, receiverSummary, resolveWebhook } from '../../core/src/webhook.ts';
+import { chatReceiver, receiverSummary, resolveWebhook } from '../../core/src/webhook.ts';
 import { sendWebhook, standardSignature, webhookRequest } from '../src/webhook.ts';
 
 const { lookup, request } = vi.hoisted(() => ({ lookup: vi.fn(), request: vi.fn() }));
@@ -132,9 +132,45 @@ it('limits the Slack format to incoming hooks and hides the private URL on readb
     url: 'https://hooks.slack.com/services/[redacted]', secret_set: true,
   });
   for (const value of ['https://hooks.slack.com.example/services/a', 'https://hooks.slack.com/other']) {
-    expect(isSlackReceiver(new URL(value))).toBe(false);
+    expect(chatReceiver(new URL(value))).toBeNull();
     expect(receiverSummary({ url: value, secret_set: true }).url).toBe(value);
   }
+});
+
+it('posts to Discord and Telegram as plain text, and hides their credentials on readback', async () => {
+  const payload = {
+    page: { name: 'Example' },
+    incident: { name: 'API *delay*', status: 'monitoring', impact: 'minor', incident_updates: [{ body: '@everyone ' + '🚀'.repeat(5000) }] },
+  };
+  const post = async (url: string) => {
+    lookup.mockResolvedValueOnce([{ address: '1.1.1.1', family: 4 }]);
+    const write = vi.fn();
+    let sentTo = '';
+    request.mockImplementationOnce((target, _options, respond) => {
+      sentTo = String(target);
+      respond({ statusCode: 204, destroy: vi.fn() });
+      return { on: vi.fn(), end: write };
+    });
+    expect(await sendWebhook({ ...row, kind: 'incident_created', payload }, { url, signing_secret: 'x' })).toBeNull();
+    return { sentTo, message: JSON.parse(write.mock.calls[0][0]) };
+  };
+
+  const discord = 'https://discord.com/api/webhooks/1/example';
+  const d = await post(discord);
+  expect(d.sentTo).toBe(discord);
+  expect(d.message.content).toMatch(/^Example · New incident\nAPI \\\*delay\\\*\nmonitoring · minor impact\n@everyone 🚀/);
+  expect(d.message.content.length).toBeLessThanOrEqual(2000);
+  expect(d.message.allowed_mentions).toEqual({ parse: [] });
+  expect(receiverSummary({ url: discord, secret_set: true }).url).toBe('https://discord.com/api/webhooks/[redacted]');
+
+  const telegram = 'https://api.telegram.org/bot1:example/sendMessage?chat_id=-100';
+  const t = await post(telegram);
+  expect(t.sentTo).toBe('https://api.telegram.org/bot1:example/sendMessage');
+  expect(t.message).toMatchObject({ chat_id: '-100', text: expect.stringMatching(/^Example · New incident\nAPI \*delay\*/) });
+  expect(t.message.text.length).toBeLessThanOrEqual(4096);
+  expect(receiverSummary({ url: telegram, secret_set: true }).url)
+    .toBe('https://api.telegram.org/bot[redacted]/sendMessage?chat_id=-100');
+  await expect(resolveWebhook('https://api.telegram.org/bot1:example/sendMessage')).rejects.toThrow(/chat_id/);
 });
 
 it.each([

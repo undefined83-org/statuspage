@@ -45,5 +45,68 @@
 	"api_not_authorized": "Your account is not authorized to manage this status page.",
 	"api_server_error": "The status service could not complete the request. Retry shortly.",
 	"api_unexpected_error": "Unexpected error",
-	"page_created": "Created {name}."
+	"page_created": "Created {name}.",
+	"checks_count": [
+		{
+			"declarations": [
+				"input count",
+				"local countPlural = count: plural"
+			],
+			"selectors": [
+				"countPlural"
+			],
+			"match": {
+				"countPlural=one": "{count} check",
+				"countPlural=other": "{count} checks"
+			}
+		}
+	],
+	"checks_none": "No checks yet",
+	"checks_all_stopped": "All checks are stopped, so this component is hidden from the public page.",
+	"status_from_checks": "Set by checks",
+	"check_add": "Add check",
+	"check_edit": "Edit",
+	"check_save": "Save",
+	"check_cancel": "Cancel",
+	"check_stop": "Stop",
+	"check_start": "Start",
+	"check_kind": "What to check",
+	"check_kind_http": "Website or API",
+	"check_kind_tcp": "Port",
+	"check_kind_tls": "Certificate expiry",
+	"check_kind_dns": "DNS name",
+	"check_url": "Address",
+	"check_host": "Host",
+	"check_port": "Port",
+	"check_interval": "Check every",
+	"check_every": "every {interval}",
+	"check_no_address": "No address set",
+	"check_stopped": "Stopped",
+	"check_no_reason": "no details reported",
+	"check_waiting": "Waiting for the first result",
+	"check_up": "Working at {time}",
+	"check_down": "Failed at {time}: {reason}",
+	"check_url_example": "https://example.com",
+	"check_host_example": "example.com",
+	"check_degraded": "Problem at {time}: {reason}",
+	"check_http_status": "HTTP status {status}",
+	"check_days_left": [
+		{
+			"declarations": [
+				"input count",
+				"local countPlural = count: plural"
+			],
+			"selectors": [
+				"countPlural"
+			],
+			"match": {
+				"countPlural=one": "the certificate expires in {count} day",
+				"countPlural=other": "the certificate expires in {count} days"
+			}
+		}
+	],
+	"check_added": "Check added. The first result arrives within a few seconds.",
+	"check_saved": "Check saved.",
+	"check_stopped_notice": "Check stopped. Its history is kept.",
+	"check_started_notice": "Check started."
 }

@@ -5,6 +5,7 @@ import type { Queryable } from "./db";
 import { sessionKey } from "./session";
 import { resolve_session } from "./auth";
 import { text } from "./http";
+import { CSP } from "./security";
 const types: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
@@ -93,6 +94,24 @@ async function file(
     return null;
   }
 }
+/**
+ * The built admin document starts itself with an inline script. The policy names that
+ * script by its hash, so it runs and any other inline script stays blocked.
+ */
+async function allowInlineScripts(response: Response): Promise<Response> {
+  if (!response.headers.get("content-type")?.startsWith("text/html")) return response;
+  const html = await response.text();
+  const hashes = Array.from(
+    html.matchAll(/<script>([\s\S]*?)<\/script>/g),
+    ([, code]) => `'sha256-${createHash("sha256").update(code!).digest("base64")}'`,
+  );
+  const headers = new Headers(response.headers);
+  headers.set(
+    "content-security-policy",
+    CSP.replace("script-src 'self'", ["script-src 'self'", ...hashes].join(" ")),
+  );
+  return new Response(html, { status: response.status, headers });
+}
 // A request carrying the current content hash may be kept forever; anything
 // else (an unversioned link, or a hash from another release during a rollout)
 // must be revalidated. Fonts are unversioned but change only with the design.
@@ -134,10 +153,17 @@ export async function staticRoute(
       return text("", 405, { allow: "GET,HEAD" });
     const decoded = decodeSegment(path.slice(7));
     if (decoded === null) return text("", 400);
-    return (
-      (await file(root, decoded || "index.html")) ??
+    const found = (
+      (await file(
+        root,
+        decoded || "index.html",
+        request,
+        // Their names carry a content hash. Private: only administrators may read them.
+        decoded.startsWith("_app/immutable/") ? "private, max-age=31536000, immutable" : undefined,
+      )) ??
       (await file(root, "index.html"))
     );
+    return found && allowInlineScripts(found);
   }
   if (path.startsWith("/static/")) {
     if (!["GET", "HEAD"].includes(request.method))

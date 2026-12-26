@@ -90,19 +90,29 @@ The event is `incident_created`, `incident_updated`, or `incident_resolved` when
 incident transitions to resolved. Component-link edits emit `incident_updated`.
 Withdrawal cancels pending and failed deliveries for the incident.
 
-### Slack incoming webhooks
+### Slack, Discord and Telegram
 
-Create an [incoming webhook in Slack](https://docs.slack.dev/messaging/sending-messages-using-incoming-webhooks/)
-for the channel that should receive updates. Set the page's webhook with
-`PUT /api/v1/pages/<page-id>/webhook`, using the full Slack URL as `url` and a
-random `signing_secret`. Slack uses the URL to authorize delivery. Keep it private.
-This replaces the page’s existing receiver.
+Give the address of a chat as `url`, and each incident event arrives there as a readable message:
 
-For `https://hooks.slack.com/services/…`, the worker posts a Slack message with
-the page, event, incident title, status, impact and latest update when present.
-Long fields are shortened to 2,900 characters. Test on a staging page with a
-sample incident and check the channel for its creation and resolution.
-Retrying after a timeout may produce duplicates.
+| Service | `url` | Where it comes from |
+|---|---|---|
+| Slack | `https://hooks.slack.com/services/…` | An [incoming webhook](https://docs.slack.dev/messaging/sending-messages-using-incoming-webhooks/) for the channel |
+| Discord | `https://discord.com/api/webhooks/…` | Channel settings, **Integrations**, **Webhooks**, **Copy Webhook URL** |
+| Telegram | `https://api.telegram.org/bot<token>/sendMessage?chat_id=<chat id>` | A bot from [BotFather](https://core.telegram.org/bots/features#botfather) that is a member of the chat |
+
+```sh
+curl -X PUT https://status.example.com/api/v1/pages/<page-id>/webhook \
+  -H "authorization: Bearer <admin-token>" -H "content-type: application/json" \
+  -d '{"url":"https://discord.com/api/webhooks/…"}'
+```
+
+This replaces the page's existing receiver. The address itself is the credential: keep it private.
+A `signing_secret` is not needed, and these services receive no signature headers.
+
+The message has the page, event, incident title, status, impact and the latest update when present.
+Long texts are shortened. Text from an incident is shown as it is: a mention such as `@everyone` calls
+nobody. Test on a staging page with a sample incident, and check the chat for its creation and
+resolution. Retrying after a timeout may produce duplicates.
 
 ### Standard JSON receivers
 
@@ -128,7 +138,6 @@ with `whsec_` followed by the base64 of the secret.
 To rotate the secret, `PUT` the same `url` with a new `signing_secret`. For the next 24 hours
 `webhook-signature` holds two signatures, `v1,<new> v1,<old>`, and either key verifies, so the
 receiver can switch keys without losing deliveries. Changing the `url` ends the overlap at once.
-Slack incoming webhooks receive no signature headers.
 
 The `X-Status-Timestamp`, `X-Status-Signature` and `X-Status-Signature-256` headers have been
 removed. Receivers that checked them must switch to `webhook-signature`.

@@ -1,6 +1,6 @@
 import { request } from 'node:https';
 import { Webhook } from 'standardwebhooks';
-import { isSlackReceiver, resolveWebhook } from '../../core/src/webhook.ts';
+import { chatReceiver, resolveWebhook } from '../../core/src/webhook.ts';
 
 // A `whsec_` secret is Standard Webhooks key material (base64 after the prefix). Any other
 // configured secret is used as its UTF-8 bytes, so receivers verify it as `whsec_` + base64(secret).
@@ -24,8 +24,8 @@ export function webhookRequest(
   destination?: URL,
   previousSecret?: string | null,
 ) {
-  const slack = destination !== undefined && isSlackReceiver(destination);
-  const body = slack ? slackBody(row) : JSON.stringify({
+  const chat = destination ? chatReceiver(destination) : null;
+  const body = JSON.stringify(destination && chat ? chatBody(chat, row, destination) : {
     id: row.id, event: row.kind, page: row.payload.page, incident: row.payload.incident,
   });
   const signedTimestamp = String(timestamp);
@@ -36,7 +36,7 @@ export function webhookRequest(
       'content-type': 'application/json',
       'content-length': Buffer.byteLength(body),
       // Standard Webhooks (status-page#78). webhook-id is the delivery id, the same on every retry.
-      ...(slack ? {} : {
+      ...(chat ? {} : {
         'webhook-id': row.id,
         'webhook-timestamp': signedTimestamp,
         'webhook-signature': standardSignature(secrets, row.id, timestamp, body),
@@ -45,7 +45,13 @@ export function webhookRequest(
   };
 }
 
-function slackBody(row: Parameters<typeof webhookRequest>[0]) {
+/** At most `max` characters, never half a surrogate pair. */
+const clip = (text: string, max: number) => {
+  const chars = Array.from(text);
+  return chars.length > max ? chars.slice(0, max - 1).join('') + '…' : text;
+};
+
+function chatBody(chat: 'slack' | 'discord' | 'telegram', row: Parameters<typeof webhookRequest>[0], url: URL) {
   const page = row.payload.page as { name: string };
   const incident = row.payload.incident as {
     name: string; status: string; impact: string; incident_updates: { body: string }[];
@@ -59,13 +65,22 @@ function slackBody(row: Parameters<typeof webhookRequest>[0]) {
     incident.status + ' · ' + incident.impact + ' impact',
     ...(detail ? [detail] : []),
   ];
-  // Keep user input in plain text blocks, including mention-like strings.
-  const blocks = lines.map((line) => {
-    const chars = Array.from(line);
-    const text = chars.length > 2900 ? chars.slice(0, 2899).join('') + '…' : line;
-    return { type: 'section', text: { type: 'plain_text', text, emoji: false } };
-  });
-  return JSON.stringify({ text: event, blocks, unfurl_links: false, unfurl_media: false });
+  // User input stays plain text in every service, and a mention in it calls nobody.
+  if (chat === 'slack') {
+    const blocks = lines.map((line) =>
+      ({ type: 'section', text: { type: 'plain_text', text: clip(line, 2900), emoji: false } }));
+    return { text: event, blocks, unfurl_links: false, unfurl_media: false };
+  }
+  // Both limits count UTF-16 units: Discord takes 2000, Telegram 4096. Half as many characters always fit.
+  if (chat === 'discord') {
+    const content = lines.join('\n').replace(/[\\*_~`|>#[\]<]/g, '\\$&');
+    return { content: clip(content, 1000), allowed_mentions: { parse: [] }, flags: 4 /* no link previews */ };
+  }
+  return {
+    ...Object.fromEntries(url.searchParams),
+    text: clip(lines.join('\n'), 2000),
+    link_preview_options: { is_disabled: true },
+  };
 }
 
 export async function sendWebhook(
@@ -83,6 +98,8 @@ export async function sendWebhook(
   const { headers, body } = webhookRequest(
     row, receiver.signing_secret, undefined, url, receiver.previous_signing_secret,
   );
+  // The chat id is in the body.
+  if (chatReceiver(url) === 'telegram') url.search = '';
   return new Promise((resolve) => {
     // Pin the checked DNS result while retaining the original Host and TLS identity.
     // A fresh connection and https.request's lack of redirect handling keep this pin per attempt.

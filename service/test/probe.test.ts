@@ -11,7 +11,9 @@ import * as http from '../src/probe/http.ts';
 import * as tcp from '../src/probe/tcp.ts';
 import * as tls from '../src/probe/tls.ts';
 import * as dns from '../src/probe/dns.ts';
-import { run, millis } from '../src/probe/index.ts';
+import { isRefusedAddress } from '../../core/src/probe_target.ts';
+import { err } from '../src/probe/result.ts';
+import { CONFIRM_BUDGET, millis, run } from '../src/probe/index.ts';
 const servers: {
   close: (callback: () => void) => unknown;
   closeAllConnections?: () => void;
@@ -361,11 +363,64 @@ describe('prober probe parity', () => {
         'http',
         { url: `http://127.0.0.1:${(server.address() as AddressInfo).port}/` },
         1000,
-        1,
+        [1],
       ),
     ).toMatchObject({ status: 'operational', detail: { kind: 'http' } });
     expect(count).toBe(2);
     expect(millis(2147483648)).toBe(2147483647);
+  });
+  it('refuses link-local, metadata and unusable addresses, and keeps private ones', async () => {
+    for (const address of [
+      '169.254.169.254',
+      '::ffff:169.254.169.254',
+      '::169.254.169.254',
+      '64:ff9b::a9fe:a9fe',
+      'fe80::1',
+      'fd00:ec2::254',
+      '0.0.0.0',
+      '::',
+      '224.0.0.1',
+      'ff02::1',
+      '255.255.255.255',
+    ])
+      expect(isRefusedAddress(address), address).toBe(true);
+    for (const address of ['127.0.0.1', '::1', '10.1.2.3', 'fd00::1', '1.1.1.1', '2606:4700::1111'])
+      expect(isRefusedAddress(address), address).toBe(false);
+    expect(await http.probe({ url: 'http://169.254.169.254/' }, 2000)).toEqual(
+      err('http target not allowed'),
+    );
+    expect(await http.probe({ url: 'http://[::ffff:a9fe:a9fe]/' }, 2000)).toEqual(
+      err('http target not allowed'),
+    );
+    expect(await tcp.probe({ host: '169.254.169.254', port: 80 }, 2000)).toEqual(
+      err('tcp target not allowed'),
+    );
+    expect(await tls.probe({ host: 'fe80::1' }, 2000)).toEqual(err('tls target not allowed'));
+    // Not an address to isIP, but the resolver reads it as 169.254.169.254.
+    expect(await tcp.probe({ host: '2852039166', port: 80 }, 2000)).toEqual(
+      err('tcp connect failed: target address is not allowed'),
+    );
+  });
+  it('waits between repeats, reports a lasting outage and stays inside the claim', async () => {
+    let count = 0;
+    const server = httpServer((_, res) => {
+      count++;
+      res.writeHead(503).end();
+    });
+    servers.push(server);
+    await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+    const config = {
+      url: `http://127.0.0.1:${(server.address() as AddressInfo).port}/`,
+    };
+    const started = performance.now();
+    const down = await run('http', config, 1000, [20, 60]);
+    expect(down.status).toBe('major_outage');
+    expect(count).toBe(3);
+    expect(performance.now() - started).toBeGreaterThanOrEqual(75);
+
+    count = 0;
+    await run('http', config, CONFIRM_BUDGET, [20, 60]);
+    expect(count).toBe(1);
   });
   it('default DNS uses the host resolver and honors an A-only assertion', async () => {
     const result = await dns.probe(

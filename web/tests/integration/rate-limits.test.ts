@@ -10,13 +10,13 @@ describe.skipIf(!enabled)("rate limits — PostgreSQL 16", () => {
 
   it("shares the admin budget between two pods", async () => {
     const a = new RateLimits(h.db), b = new RateLimits(h.db);
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 30; i++) {
       expect(await a.check("/api/v1/pages", "203.0.113.20", null)).toBe(0);
       expect(await b.check("/api/nextao/v1/incidents", "203.0.113.20", null)).toBe(0);
     }
     expect(await a.check("/api/v1/pages", "203.0.113.20", null)).toBeGreaterThan(0);
     expect(await b.check("/api/v1/pages", "203.0.113.20", null)).toBeGreaterThan(0);
-    expect(await scalar(h.db(), "SELECT points FROM rate_limits WHERE key = 'admin:203.0.113.20'")).toBe(12);
+    expect(await scalar(h.db(), "SELECT points FROM rate_limits WHERE key = 'admin:203.0.113.20'")).toBe(62);
   });
 
   it("still refuses a limited subscriber after 20,000 other addresses, then lets it in after the window (rule 8)", async () => {

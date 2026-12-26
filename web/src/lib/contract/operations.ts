@@ -130,6 +130,13 @@ export const operations: Operation[] = [
     request: s.SourceCreateRequest,
     response: s.Created,
   }),
+  op("listSources", "GET", "/pages/{page_id}/sources", "List a page's status checks", {
+    response: s.SourceList,
+  }),
+  op("updateSource", "PATCH", "/sources/{source_id}", "Change, stop or restart a status check", {
+    request: s.SourcePatchRequest,
+    response: s.SourceSummary,
+  }),
   op("setComponentStatus", "POST", "/components/{component_id}/status", "Set or clear a status override", {
     request: s.ComponentStatusRequest,
     response: s.ComponentStatusResult,
