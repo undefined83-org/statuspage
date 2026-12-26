@@ -54,7 +54,7 @@ For another page, prefix the slug: `/<slug>/api/v2/summary.json`, `/<slug>/histo
 | Methods | `GET`, `HEAD` | Anything else is `405` with `allow: GET,HEAD` |
 | CORS | `access-control-allow-origin: *` | Any site can read the JSON, feeds and badges |
 | Caching | `cache-control: public, max-age=15` | Errors are `no-store` |
-| Rate limit | 60 requests per 30 seconds per client IP, on each server instance | `429` with `retry-after` |
+| Rate limit | 60 requests per 30 seconds per client IP, on each server instance; the page's own scripts and styles do not count | `429` with `retry-after` |
 | Status names | Statuspage's | `degraded` → `degraded_performance`, `maintenance` → `under_maintenance`; `unknown` shows as `degraded_performance` |
 | Withdrawn incidents | hidden | Never listed |
 | Completed maintenance | listed as `completed` | One-off windows marked completed and past occurrences of a recurring series, the same windows public history shows; `resolved_at` and `updated_at` are the scheduled end of a one-off window, or the recorded end of a recurring occurrence |

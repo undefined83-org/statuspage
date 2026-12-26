@@ -14,6 +14,7 @@ Rate limits are per client IP, in fixed windows: 60 requests per 30 seconds
 (counted by each server instance), and a separate budget of 60 per 10 seconds for `/api/v1` and
 `/api/nextao/v1`. Subscribing is limited to 5 per minute as well. The last two are counted once
 across all instances.
+The page's own scripts and styles (`/_pub/immutable/`) do not count.
 Over the limit: `429` with `retry-after`, the seconds until the window ends.
 
 ## Health

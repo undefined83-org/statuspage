@@ -184,6 +184,9 @@ export class RateLimits {
     });
   }
   async check(path: string, peer: string, xff: string | null): Promise<number> {
+    // The page's own scripts and styles: one visit loads many, so counting them locked out
+    // people who share an address. SvelteKit answers a wrong name here without the database.
+    if (path.startsWith("/_pub/immutable/")) return 0;
     const ip = this.proxy.extract(peer, xff);
     // Subscribing is public; the rest of these APIs has its own budget.
     const subscribing = path === "/api/v1/subscribe" || path.startsWith("/api/v1/subscribe/");

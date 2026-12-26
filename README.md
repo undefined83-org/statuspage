@@ -11,6 +11,13 @@ health checks and delivers notifications.
 - A status badge for your README or website
 - Sign-in through any OpenID Connect provider
 
+<table>
+  <tr>
+    <td width="68%"><img src="docs/images/page.webp" alt="A status page during an incident: the affected service, planned maintenance and 90 days of uptime for four services"></td>
+    <td><img src="docs/images/phone.webp" alt="The same page on a phone"></td>
+  </tr>
+</table>
+
 [Documentation](docs/src/content/docs/) · [Public source](https://github.com/undefined83-org/statuspage)
 
 ## Self-host

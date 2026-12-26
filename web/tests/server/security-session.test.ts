@@ -82,6 +82,13 @@ describe("trusted_proxy.rs and security.rs parity", () => {
     vi.advanceTimersByTime(30_000);
     expect(await limits.check("/", "203.0.113.9", null)).toBe(0);
   });
+  it("never counts the page's own scripts, so visitors who share an address all see the page", async () => {
+    const limits = new RateLimits(down);
+    for (let i = 0; i < 500; i++)
+      expect(await limits.check("/_pub/immutable/entry/start.js", "203.0.113.9", null)).toBe(0);
+    for (let i = 0; i < 60; i++) expect(await limits.check("/", "203.0.113.9", null)).toBe(0);
+    expect(await limits.check("/", "203.0.113.9", null)).toBeGreaterThan(0);
+  });
   it("counts the admin API apart from the page, 60 per 10 s", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     const limits = new RateLimits(down);

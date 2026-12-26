@@ -1,7 +1,8 @@
 # Local development. Production uses the digest-pinned GitOps manifests.
 x-image: &image
   image: statuspage-local
-  build: .
+  # "migrate" builds the image once for all of them.
+  pull_policy: never
 
 x-database-url: &database-url postgres://status:${POSTGRES_PASSWORD:-status}@postgres:5432/status
 
@@ -22,6 +23,8 @@ services:
 
   migrate:
     <<: *image
+    build: .
+    pull_policy: build
     depends_on:
       postgres:
         condition: service_healthy
