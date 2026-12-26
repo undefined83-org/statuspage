@@ -1,0 +1,12 @@
+{
+  "title": "System metrics",
+  "period": "Last 24 hours",
+  "unit": "Last reading each hour",
+  "empty": "No readings in the last 24 hours",
+  "details": "View readings",
+  "start": "24 hours ago",
+  "end": "Now",
+  "zone": "UTC",
+  "time": "Time (UTC)",
+  "value": "Value"
+}

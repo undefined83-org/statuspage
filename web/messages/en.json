@@ -1,0 +1,10 @@
+{
+  "service_incident": "Service incident",
+  "service_status": "Service status",
+  "scheduled_maintenance": "Scheduled maintenance",
+  "active_maintenance": "Maintenance in progress",
+  "dismiss_notice": "Dismiss status notice",
+  "view_status": "View status ↗",
+  "view_more": "View status (+{count} more) ↗",
+  "manual_check": "The imported check requires manual verification."
+}

@@ -1,0 +1,187 @@
+/* semantic.css — the SINGLE SOURCE token contract for the fleet design system.
+ *
+ * This file defines the NAMES every component may reference and their ROLES.
+ * It carries NO brand colours — those live in tokens/themes/<app>.css, which
+ * fill these names with per-brand values. A production app's stylesheet =
+ * this file + one theme file, both copied verbatim:
+ *
+ *     @import "semantic.css";          (* the contract — names + fallback values *)
+ *     @import "themes/paste.css";      (* one brand's overrides for those names *)
+ *
+ * Manifest binding: manifest.json lists a component's tokens in DOT form
+ * (e.g. "color.surface", "radius.control"). The mapping to the CSS custom
+ * property is deterministic: dots → hyphens, prefixed with `--`:
+ *     color.surface      ⇄  var(--color-surface)
+ *     color.accent.soft  ⇄  var(--color-accent-soft)
+ *     radius.control     ⇄  var(--radius-control)
+ * A component impl (React or Svelte) MUST reference only names declared here.
+ * A value hardcoded in a component, or a token used but not listed here, is a
+ * contract violation — add the name here (and to the manifest entry) instead.
+ *
+ * Two axes on the root element drive theming, set ONLY by the app's theme
+ * store: data-aesthetic (per-brand aesthetic set) × data-theme (light | dark).
+ *
+ * ─────────────────────────────────────────────────────────────────────────
+ * COLOR CONTRACT — names + roles.
+ * semantic.css supplies a brand-neutral FALLBACK value for EVERY token below
+ * (see the :root block), so no component can ever resolve a token undefined.
+ * themes/<app>.css OVERRIDE these with brand values, and need only override
+ * what differs from the neutral default — a thin theme is valid. Growing the
+ * contract = add the name here WITH a fallback; themes opt in as needed.
+ *
+ * Surfaces
+ *   color.bg              page background
+ *   color.bg-alt          secondary page background (rails, insets)
+ *   color.surface         raised surface (panels, cards)
+ *   color.surface-2       surface one step above color.surface
+ *   color.surface-3       surface two steps above (popovers, menus)
+ * Text
+ *   color.text            primary text / ink
+ *   color.text-muted      secondary text (bylines, captions)
+ *   color.text-subtle     tertiary text (hints, placeholders)
+ *   color.text-faint      lowest-emphasis text (disabled, watermarks)
+ * Lines
+ *   color.border          default rule / divider
+ *   color.border-strong   emphasised border
+ *   color.hairline        faintest divider (1px separators)
+ * Accent
+ *   color.accent          brand accent / primary action
+ *   color.accent-contrast readable foreground ON the accent
+ *   color.accent-soft     low-alpha accent fill (tinted backgrounds)
+ *   color.accent-line     mid-alpha accent border
+ *   color.link            link / lighter secondary accent (a-tags, focus/hover
+ *                         borders); defaults to accent, themes override lighter
+ * Code
+ *   color.code-text       code foreground
+ *   color.code-bg         code / pre background
+ * Tag
+ *   color.tag-bg          tag / chip background
+ *   color.tag-text        tag / chip foreground
+ * Status — base hue + readable text-on-tint + soft tint fill + tint border.
+ * 5 tones; partial sits between warning and danger (degraded / partial-outage).
+ *   color.success | -text | -soft | -border
+ *   color.warning | -text | -soft | -border
+ *   color.partial | -text | -soft | -border
+ *   color.danger  | -text | -soft | -border
+ *   color.info    | -text | -soft | -border
+ *
+ * App-scoped extensions (declared in one app's theme only, documented there):
+ *   color.provider.<id>   CloudPrices per-cloud brand tones (aws, azure, …)
+ * ───────────────────────────────────────────────────────────────────────── */
+
+/* Fallbacks — brand-neutral, shared across every theme. A theme MAY override
+ * any of these; they exist so that a token a theme omits still resolves to a
+ * sane value instead of `undefined`. The colours here are a neutral greyscale
+ * + conventional status hues, NOT any brand's palette — brand colour lives in
+ * themes/<app>.css. */
+:root {
+	/* ── Colour fallbacks (neutral; themes override with brand values) ── */
+	/* Surfaces */
+	--color-bg: #ffffff;
+	--color-bg-alt: #f5f6f7;
+	--color-surface: #ffffff;
+	--color-surface-2: #f0f1f3;
+	--color-surface-3: #e8eaed;
+	/* Text */
+	--color-text: #1a1c1e;
+	--color-text-muted: #5a5f66;
+	--color-text-subtle: #808790;
+	--color-text-faint: #b0b6bd;
+	/* Lines */
+	--color-border: #d9dce0;
+	--color-border-strong: #b7bcc3;
+	--color-hairline: #ececef;
+	/* Accent (neutral blue placeholder — every theme is expected to override) */
+	--color-accent: #3b5bdb;
+	--color-accent-contrast: #ffffff;
+	--color-accent-soft: rgba(59, 91, 219, 0.10);
+	--color-accent-line: rgba(59, 91, 219, 0.30);
+	/* Link / lighter secondary accent: a distinct lighter accent for <a> text +
+	 * focus/hover borders, separate from the primary action accent. Defaults to
+	 * the accent (conventional + always readable) so a thin theme resolves; a
+	 * theme with a distinct link tone overrides (open-design #818cf8,
+	 * automation-platform #79b8ff). Promoted on ≥2-product recurrence. */
+	--color-link: var(--color-accent);
+	/* Code */
+	--color-code-text: #1a1c1e;
+	--color-code-bg: #f5f6f7;
+	/* Tag */
+	--color-tag-bg: #ececef;
+	--color-tag-text: #33383e;
+	/* Status — base colour (saturated hue, used as tint source / dot / border)
+	 * + readable text-on-tint variant (dark ink legible on a soft tint of the
+	 * base; themes override, esp. for dark mode where it flips light)
+	 * + soft (low-alpha tint fill for chip backgrounds)
+	 * + border (mid-alpha tint border), mirroring the accent soft/line pair.
+	 * soft/border AUTO-DERIVE from the base hue via color-mix, so a thin theme
+	 * that overrides only the base gets correct tints for free (a theme may still
+	 * pin an exact rgba if it wants). color-mix(base 10%, transparent) computes
+	 * identical to rgba(base, 0.10), so nothing shifts for non-overriding consumers.
+	 * partial = 5th tone between warning and danger (degraded / partial-outage;
+	 * status-page is the first customer). */
+	--color-success: #2f9e44;
+	--color-success-text: #1e7a34;
+	--color-success-soft: color-mix(in srgb, var(--color-success) 10%, transparent);
+	--color-success-border: color-mix(in srgb, var(--color-success) 30%, transparent);
+	--color-warning: #f08c00;
+	--color-warning-text: #8a5a00;
+	--color-warning-soft: color-mix(in srgb, var(--color-warning) 10%, transparent);
+	--color-warning-border: color-mix(in srgb, var(--color-warning) 30%, transparent);
+	--color-partial: #e8590c;
+	--color-partial-text: #ad4708;
+	--color-partial-soft: color-mix(in srgb, var(--color-partial) 10%, transparent);
+	--color-partial-border: color-mix(in srgb, var(--color-partial) 30%, transparent);
+	--color-danger: #e03131;
+	--color-danger-text: #a52a22;
+	--color-danger-soft: color-mix(in srgb, var(--color-danger) 10%, transparent);
+	--color-danger-border: color-mix(in srgb, var(--color-danger) 30%, transparent);
+	--color-info: #1971c2;
+	--color-info-text: #155a9c;
+	--color-info-soft: color-mix(in srgb, var(--color-info) 10%, transparent);
+	--color-info-border: color-mix(in srgb, var(--color-info) 30%, transparent);
+
+	/* Radius scale */
+	--radius-sm: 4px;
+	--radius-md: 8px;
+	--radius-lg: 12px;
+	--radius-control: var(--radius-sm); /* buttons, inputs, chips */
+
+	/* Spacing scale (inset / stack rhythm) */
+	--space-2xs: 2px;
+	--space-xs: 4px;
+	--space-sm: 8px;
+	--space-md: 12px;
+	--space-lg: 16px;
+	--space-xl: 24px;
+	--space-2xl: 32px;
+
+	/* Typography — themes override the stacks; these keep text rendering if a
+	 * theme omits one. title mirrors sans unless a theme points it at serif. */
+	--font-sans: system-ui, -apple-system, 'Segoe UI', sans-serif;
+	--font-serif: Georgia, 'Times New Roman', serif;
+	--font-mono: ui-monospace, 'SF Mono', Menlo, monospace;
+	--font-title: var(--font-sans);
+	--title-weight: 600;
+	--title-track: -0.01em;
+
+	/* Elevation + motion */
+	--shadow: none;
+	--motion-fast: 140ms;
+	--motion-base: 240ms;
+	--ease-standard: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+/* Dark-mode fallbacks. The status text-on-tint inks above are tuned for a
+ * light surface; on a dark surface the same soft status tint is dark, so the
+ * text must flip light to stay legible. This block flips only the status
+ * *-text fallbacks for any root in dark mode — so a theme that does NOT
+ * override its status text (e.g. a tokens-only brand) still renders readable
+ * status chips in dark mode. A theme's own [data-theme='dark'] overrides win
+ * over this (later + equal specificity, and themes load after semantic.css). */
+[data-theme='dark'] {
+	--color-success-text: #7fd99a;
+	--color-warning-text: #e6c178;
+	--color-partial-text: #f0a56a;
+	--color-danger-text: #f0a294;
+	--color-info-text: #8fbce6;
+}

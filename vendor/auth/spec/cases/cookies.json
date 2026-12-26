@@ -1,0 +1,17 @@
+{
+  "description": "Every auth cookie has exactly these attributes. readCookie treats a duplicated name as absent.",
+  "attributes": "Path=/; HttpOnly; Secure; SameSite=Lax",
+  "serialize": [
+    { "name": "__Host-app_session", "value": "abc", "maxAge": 43200, "expected": "__Host-app_session=abc; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=43200" },
+    { "name": "app_session", "value": "", "maxAge": 0, "expected": "app_session=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0" }
+  ],
+  "read": [
+    { "cookie": "a=1; b=2", "name": "b", "expected": "2" },
+    { "cookie": "a=1;b=2", "name": "b", "expected": "2" },
+    { "cookie": "a=1", "name": "b", "expected": null },
+    { "cookie": "b=1; b=2", "name": "b", "expected": null },
+    { "cookie": "bb=1", "name": "b", "expected": null },
+    { "cookie": "b=", "name": "b", "expected": null },
+    { "cookie": "b=x=y", "name": "b", "expected": "x=y" }
+  ]
+}

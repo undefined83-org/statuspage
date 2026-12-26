@@ -1,0 +1,102 @@
+/* docs.css — maps Starlight's CSS custom properties onto the template's token
+ * contract, so the docs site wears the product's brand in light and dark mode.
+ *
+ * Token values come from semantic.css and theme.css next to this file (edit
+ * theme.css, not this file). This repository has no root styles/ directory, so the
+ * two @import paths point here instead (docs/README.md, "Copy it into a product").
+ * Starlight sets data-theme="light|dark" on <html>, the same attribute the
+ * contract uses, so the tokens flip with the theme picker on their own.
+ * Starlight's own styles sit in cascade layers; these unlayered rules win. */
+
+@import './semantic.css';
+@import './neutral-dark.css';
+@import './theme.css';
+
+:root,
+:root[data-theme='light'],
+:root[data-theme='dark'] {
+	/* Grey ramp: white = highest contrast ink, black = page background. */
+	--sl-color-white: var(--color-text);
+	--sl-color-gray-1: var(--color-text);
+	--sl-color-gray-2: var(--color-text);
+	--sl-color-gray-3: var(--color-text-muted);
+	--sl-color-gray-4: var(--color-text-subtle);
+	--sl-color-gray-5: var(--color-border);
+	--sl-color-gray-6: var(--color-surface-2);
+	--sl-color-gray-7: var(--color-bg-alt);
+	--sl-color-black: var(--color-bg);
+
+	/* Accent */
+	--sl-color-accent-low: var(--color-accent-soft);
+	--sl-color-accent: var(--color-accent);
+	--sl-color-accent-high: var(--color-link);
+
+	/* Roles */
+	--sl-color-text: var(--color-text);
+	--sl-color-text-accent: var(--color-link);
+	--sl-color-text-invert: var(--color-accent-contrast);
+	--sl-color-bg: var(--color-bg);
+	--sl-color-bg-nav: var(--color-bg);
+	--sl-color-bg-sidebar: var(--color-bg-alt);
+	--sl-color-bg-inline-code: var(--color-code-bg);
+	--sl-color-bg-accent: var(--color-accent);
+	--sl-color-hairline-light: var(--color-hairline);
+	--sl-color-hairline: var(--color-border);
+	--sl-color-hairline-shade: var(--color-border);
+
+	/* Asides: note = info, tip = accent, caution = warning, danger = danger. */
+	--sl-color-blue-low: var(--color-info-soft);
+	--sl-color-blue: var(--color-info);
+	--sl-color-blue-high: var(--color-info-text);
+	--sl-color-purple-low: var(--color-accent-soft);
+	--sl-color-purple: var(--color-accent);
+	--sl-color-purple-high: var(--color-link);
+	--sl-color-orange-low: var(--color-warning-soft);
+	--sl-color-orange: var(--color-warning);
+	--sl-color-orange-high: var(--color-warning-text);
+	--sl-color-red-low: var(--color-danger-soft);
+	--sl-color-red: var(--color-danger);
+	--sl-color-red-high: var(--color-danger-text);
+	--sl-color-green-low: var(--color-success-soft);
+	--sl-color-green: var(--color-success);
+	--sl-color-green-high: var(--color-success-text);
+
+	/* Type */
+	--sl-font: var(--font-sans);
+	--sl-font-mono: var(--font-mono);
+}
+
+.sl-markdown-content :is(h1, h2, h3, h4, h5, h6),
+h1#_top,
+.hero h1 {
+	font-family: var(--font-title);
+	font-weight: var(--title-weight);
+	letter-spacing: var(--title-track);
+}
+
+/* Primary actions use the brand accent with its readable foreground. */
+.sl-link-button.primary,
+.sl-link-button.primary:hover {
+	background: var(--color-accent);
+	border-color: var(--color-accent);
+	color: var(--color-accent-contrast);
+}
+
+.sl-link-button,
+.card,
+.sl-link-card {
+	border-radius: var(--radius-md);
+}
+
+.card,
+.sl-link-card {
+	background: var(--color-surface);
+	border-color: var(--color-border);
+}
+
+.sl-markdown-content .mermaid {
+	background: var(--color-surface);
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius-md);
+	padding: var(--space-lg);
+}

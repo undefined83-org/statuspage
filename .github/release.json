@@ -1,0 +1,10 @@
+{
+  "images": [
+    {
+      "name": "statuspage",
+      "dockerfile": "Dockerfile",
+      "context": ".",
+      "platforms": "linux/amd64"
+    }
+  ]
+}

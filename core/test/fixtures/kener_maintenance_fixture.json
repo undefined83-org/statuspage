@@ -1,0 +1,215 @@
+{
+ "schema_version": 1,
+ "observed_at": "2026-10-01T12:00:00.000Z",
+ "source_version": "4.0.23-fixture",
+ "maintenances": [
+  {
+   "id": 101,
+   "title": "Fixture nightly job A",
+   "description": "Synthetic nightly window used by the importer tests.",
+   "start_date_time": 1790301600,
+   "duration_seconds": 2700,
+   "rrule": "FREQ=DAILY",
+   "status": "ACTIVE",
+   "is_global": "YES",
+   "monitors": [
+    {
+     "monitor_tag": "alpha",
+     "name": "Alpha",
+     "monitor_impact": "MAINTENANCE"
+    },
+    {
+     "monitor_tag": "beta",
+     "name": "Beta",
+     "monitor_impact": "MAINTENANCE"
+    }
+   ]
+  },
+  {
+   "id": 102,
+   "title": "Fixture nightly job B",
+   "description": "Second synthetic nightly window.",
+   "start_date_time": 1790308800,
+   "duration_seconds": 1800,
+   "rrule": "FREQ=DAILY",
+   "status": "ACTIVE",
+   "is_global": "YES",
+   "monitors": [
+    {
+     "monitor_tag": "alpha",
+     "name": "Alpha",
+     "monitor_impact": "MAINTENANCE"
+    }
+   ]
+  },
+  {
+   "id": 103,
+   "title": "Fixture weekly cleanup",
+   "description": "Synthetic weekly window.",
+   "start_date_time": 1790479800,
+   "duration_seconds": 1800,
+   "rrule": "FREQ=WEEKLY;BYDAY=SU",
+   "status": "ACTIVE",
+   "is_global": "YES",
+   "monitors": [
+    {
+     "monitor_tag": "beta",
+     "name": "Beta",
+     "monitor_impact": "DEGRADED"
+    }
+   ]
+  }
+ ],
+ "events": [
+  {
+   "id": 1,
+   "maintenance_id": 101,
+   "start_date_time": 1790301600,
+   "end_date_time": 1790304300,
+   "status": "COMPLETED"
+  },
+  {
+   "id": 2,
+   "maintenance_id": 101,
+   "start_date_time": 1790388000,
+   "end_date_time": 1790390700,
+   "status": "COMPLETED"
+  },
+  {
+   "id": 3,
+   "maintenance_id": 101,
+   "start_date_time": 1790474400,
+   "end_date_time": 1790477100,
+   "status": "COMPLETED"
+  },
+  {
+   "id": 4,
+   "maintenance_id": 101,
+   "start_date_time": 1790560800,
+   "end_date_time": 1790563500,
+   "status": "SCHEDULED"
+  },
+  {
+   "id": 5,
+   "maintenance_id": 101,
+   "start_date_time": 1790647200,
+   "end_date_time": 1790649900,
+   "status": "COMPLETED"
+  },
+  {
+   "id": 6,
+   "maintenance_id": 101,
+   "start_date_time": 1790733600,
+   "end_date_time": 1790736300,
+   "status": "COMPLETED"
+  },
+  {
+   "id": 7,
+   "maintenance_id": 101,
+   "start_date_time": 1790820000,
+   "end_date_time": 1790822700,
+   "status": "COMPLETED"
+  },
+  {
+   "id": 8,
+   "maintenance_id": 101,
+   "start_date_time": 1790906400,
+   "end_date_time": 1790909100,
+   "status": "SCHEDULED"
+  },
+  {
+   "id": 9,
+   "maintenance_id": 101,
+   "start_date_time": 1790992800,
+   "end_date_time": 1790995500,
+   "status": "SCHEDULED"
+  },
+  {
+   "id": 10,
+   "maintenance_id": 102,
+   "start_date_time": 1790308800,
+   "end_date_time": 1790310600,
+   "status": "COMPLETED"
+  },
+  {
+   "id": 11,
+   "maintenance_id": 102,
+   "start_date_time": 1790395200,
+   "end_date_time": 1790397000,
+   "status": "COMPLETED"
+  },
+  {
+   "id": 12,
+   "maintenance_id": 102,
+   "start_date_time": 1790481600,
+   "end_date_time": 1790483400,
+   "status": "COMPLETED"
+  },
+  {
+   "id": 13,
+   "maintenance_id": 102,
+   "start_date_time": 1790568000,
+   "end_date_time": 1790569800,
+   "status": "COMPLETED"
+  },
+  {
+   "id": 14,
+   "maintenance_id": 102,
+   "start_date_time": 1790654400,
+   "end_date_time": 1790656200,
+   "status": "COMPLETED"
+  },
+  {
+   "id": 15,
+   "maintenance_id": 102,
+   "start_date_time": 1790740800,
+   "end_date_time": 1790742600,
+   "status": "COMPLETED"
+  },
+  {
+   "id": 16,
+   "maintenance_id": 102,
+   "start_date_time": 1790827200,
+   "end_date_time": 1790829000,
+   "status": "COMPLETED"
+  },
+  {
+   "id": 17,
+   "maintenance_id": 102,
+   "start_date_time": 1790913600,
+   "end_date_time": 1790915400,
+   "status": "SCHEDULED"
+  },
+  {
+   "id": 18,
+   "maintenance_id": 103,
+   "start_date_time": 1790479800,
+   "end_date_time": 1790481600,
+   "status": "COMPLETED"
+  },
+  {
+   "id": 19,
+   "maintenance_id": 103,
+   "start_date_time": 1791084600,
+   "end_date_time": 1791086400,
+   "status": "SCHEDULED"
+  }
+ ],
+ "monitors": [
+  {
+   "id": 1,
+   "tag": "alpha",
+   "name": "Alpha"
+  },
+  {
+   "id": 2,
+   "tag": "beta",
+   "name": "Beta"
+  },
+  {
+   "id": 3,
+   "tag": "gamma",
+   "name": "Gamma"
+  }
+ ]
+}

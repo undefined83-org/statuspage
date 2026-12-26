@@ -1,0 +1,80 @@
+# GitHub Actions workflow for a mirror filled by `github-mirror.yml`.
+# A product adds it as `.github-mirror/overlay/.github/workflows/release.yml`.
+# What it builds comes from `.github/release.json`.
+# Images and chart are pushed with the workflow's own GITHUB_TOKEN, so no package token exists.
+name: Release
+on:
+  push:
+    tags: ["v*"]
+permissions: {}
+concurrency:
+  group: release-${{ github.ref }}
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    permissions:
+      contents: write
+      packages: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.ref_name }}
+      ACTOR: ${{ github.actor }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build images, chart and assets
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || { echo "Invalid release tag: $TAG" >&2; exit 1; }
+          trap 'docker logout ghcr.io >/dev/null 2>&1 || true; helm registry logout ghcr.io >/dev/null 2>&1 || true' EXIT
+          version=${TAG#v}
+          owner=${GITHUB_REPOSITORY_OWNER,,}
+          mkdir -p "$RUNNER_TEMP/dist"
+          cfg=.github/release.json
+          test -f "$cfg" || echo '{}' > "$cfg"
+          # The product's own script writes files (install bundles, tarballs) into the folder it is given.
+          assets=$(jq -r '.assets // empty' "$cfg")
+          if [ -n "$assets" ]; then
+            case "$assets" in
+              /*|..|../*|*/..|*/../*) echo "Invalid assets script path: $assets" >&2; exit 1 ;;
+            esac
+            env -u GH_TOKEN "./$assets" "$version" "$RUNNER_TEMP/dist"
+          fi
+          docker buildx create --use >/dev/null
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
+          jq -c '.images[]?' "$cfg" | while read -r image; do
+            get() { jq -r "$1" <<<"$image"; }
+            ref="ghcr.io/$owner/$(get .name)"
+            tags=(--tag "$ref:$version")
+            [[ "$version" == *-* ]] || tags+=(--tag "$ref:latest")
+            docker buildx build --push --provenance=mode=max --sbom=true \
+              --platform "$(get '.platforms // "linux/amd64"')" --file "$(get '.dockerfile // "Dockerfile"')" \
+              --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+              --label "org.opencontainers.image.version=$version" \
+              --metadata-file "$RUNNER_TEMP/image.json" "${tags[@]}" "$(get '.context // "."')" </dev/null
+            printf '%s:%s@%s\n' "$ref" "$version" "$(jq -r '."containerimage.digest"' "$RUNNER_TEMP/image.json")" >> "$RUNNER_TEMP/dist/images.txt"
+          done
+          chart=$(jq -r '.chart // empty' "$cfg")
+          if [ -n "$chart" ]; then
+            printf '%s' "$GH_TOKEN" | helm registry login ghcr.io -u "$ACTOR" --password-stdin
+            helm package "$chart" --version "$version" --app-version "$version" --destination "$RUNNER_TEMP/dist"
+            for f in "$RUNNER_TEMP"/dist/*-"$version".tgz; do
+              if helm show chart "$f" >/dev/null 2>&1; then helm push "$f" "oci://ghcr.io/$owner/charts"; fi
+            done
+          fi
+      # The Release appears only after everything above was published.
+      - name: Create the GitHub Release
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || { echo "Invalid release tag: $TAG" >&2; exit 1; }
+          cd "$RUNNER_TEMP/dist"
+          shopt -s nullglob
+          files=(*)
+          if [ "${#files[@]}" -gt 0 ]; then sha256sum -- "${files[@]}" > SHA256SUMS; files+=(SHA256SUMS); fi
+          pre=()
+          [[ "$TAG" != *-* ]] || pre=(--prerelease)
+          gh release create --repo "$GITHUB_REPOSITORY" --verify-tag --title "$TAG" \
+            --notes-file "$GITHUB_WORKSPACE/release-notes/$TAG.md" "${pre[@]}" -- "$TAG" "${files[@]}"

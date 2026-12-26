@@ -1,0 +1,3 @@
+DROP INDEX maintenance_occurrences_page_end_idx;
+DROP INDEX maintenances_history_page_end_idx;
+DROP INDEX incidents_history_page_end_idx;

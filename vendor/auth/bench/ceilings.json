@@ -1,0 +1,14 @@
+{
+  "description": "Provider round trips per sign-in journey, counted with a counting fetch (test/bench.test.ts). A count above its ceiling fails CI; a count below it must lower the ceiling in the same MR, so a gain stays locked in. One round trip costs ~175 ms from our servers (comms/product#16).",
+  "ceilings": {
+    "start_sign_in": 0,
+    "callback_oauth_gitlab_identify": 2,
+    "callback_oauth_gitlab_no_identify": 1,
+    "callback_oauth_github_identify": 2,
+    "callback_oidc_first_in_process": 2,
+    "callback_oidc_10_sign_ins_new_provider_each": 11,
+    "refresh": 1,
+    "server_session_read": 0,
+    "sealed_session_read": 0
+  }
+}

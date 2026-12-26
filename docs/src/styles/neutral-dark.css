@@ -1,0 +1,29 @@
+/* neutral-dark.css — dark-mode values for the contract tokens that
+ * styles/semantic.css only defines for light mode (surfaces, text, lines).
+ *
+ * Loaded BEFORE the product's styles/theme.css with the same selector, so any
+ * value the product sets in its own [data-theme='dark'] block wins. Once your
+ * theme.css defines a full dark palette you can delete this file and its
+ * @import in docs.css. Contract names only — no new tokens. */
+
+[data-theme='dark'] {
+	--color-bg: #111315;
+	--color-bg-alt: #16191c;
+	--color-surface: #1a1d21;
+	--color-surface-2: #212529;
+	--color-surface-3: #2a2f34;
+	--color-text: #e8eaed;
+	--color-text-muted: #a6adb5;
+	--color-text-subtle: #7d858e;
+	--color-text-faint: #535a62;
+	--color-border: #2e3338;
+	--color-border-strong: #454c53;
+	--color-hairline: #23272b;
+	--color-accent-soft: rgba(91, 122, 236, 0.16);
+	--color-accent-line: rgba(91, 122, 236, 0.4);
+	--color-link: #8ea2f0;
+	--color-code-text: #e8eaed;
+	--color-code-bg: #1a1d21;
+	--color-tag-bg: #2a2f34;
+	--color-tag-text: #d0d4d9;
+}

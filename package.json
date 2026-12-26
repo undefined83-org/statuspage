@@ -1,0 +1,14 @@
+{
+  "name": "status-page",
+  "private": true,
+  "type": "module",
+  "workspaces": ["core", "service", "web", "admin"],
+  "engines": { "node": ">=22" },
+  "overrides": {
+    "vite": "^6.4.6",
+    "@sveltejs/vite-plugin-svelte": "^5.1.1"
+  },
+  "devDependencies": {
+    "msw": "^3.0.10"
+  }
+}
