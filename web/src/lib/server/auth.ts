@@ -1,3 +1,4 @@
+import { parseCookie } from "cookie-v2";
 import { get as get_identity } from "@status-page/core/admin_identity";
 import type { Queryable } from "./db";
 import { verify as verifyToken } from "./adapters/api-token";
@@ -16,8 +17,7 @@ export async function resolve_identity(
     raw = from_cookie_header(request.headers.get("cookie"));
   if (!raw) {
     // readCookie also rejects duplicate/empty cookies; those are invalid, not absent.
-    const present = (request.headers.get("cookie") ?? "")
-      .split(";").some((part) => part.split("=")[0].trim() === COOKIE_NAME);
+    const present = Object.hasOwn(parseCookie(request.headers.get("cookie") ?? ""), COOKIE_NAME);
     countSession(request, present ? "session.invalid" : "session.missing");
     return { status: 401 };
   }

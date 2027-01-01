@@ -29,6 +29,7 @@ describe("product session outcomes", () => {
   it.each([
     ["absent", undefined, undefined, "session.missing", 401],
     ["other cookie", "other=value", undefined, "session.missing", 401],
+    ["name without a value", COOKIE_NAME, undefined, "session.missing", 401],
     ["empty", `${COOKIE_NAME}=`, undefined, "session.invalid", 401],
     ["empty after spaced name", `${COOKIE_NAME} =`, undefined, "session.invalid", 401],
     ["malformed", `${COOKIE_NAME}=broken`, undefined, "session.invalid", 401],

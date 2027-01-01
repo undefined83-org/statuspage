@@ -363,6 +363,126 @@ describe('worker/tests/email_delivery.rs — real Postgres and loopback SMTP', (
     expect((await h.worker.runOnce()).failed).toBe(1);
     expect((await h.worker.runOnce()).claimed).toBe(0);
   });
+  it('a late worker cannot undo a newer claim, but its delivery counts', async () => {
+    const p = await page(h.db);
+    await confirmed(h, p, 'reader@inbox.test');
+    const expire = (id: string) =>
+      h.db.query(
+        "UPDATE notification_outbox SET locked_until=now()-interval '1 second' WHERE id=$1",
+        [id],
+      );
+    const state = async (id: string) =>
+      (
+        await h.db.query(
+          'SELECT state, attempts, last_error, cancelled_by, sent_at FROM notification_outbox WHERE id=$1',
+          [id],
+        )
+      ).rows[0];
+
+    const mailer = h.worker.mail!.mailer;
+    const realSend = mailer.send.bind(mailer);
+    const cases: Array<{
+      name: string;
+      late: () => Promise<void>;
+    }> = [
+      {
+        name: 'retry',
+        late: () => Promise.reject(Object.assign(new Error('temp'), { responseCode: 421, response: '421 slow timeout' })),
+      },
+      {
+        name: 'failed',
+        late: () => Promise.reject(Object.assign(new Error('perm'), { responseCode: 550, response: '550 late bounce' })),
+      },
+      {
+        name: 'sent',
+        late: () => Promise.resolve(),
+      },
+    ];
+
+    for (const c of cases) {
+      await event(h, p);
+      const [first] = await n.claimDue(h.db, 1, 120000);
+      expect(first.attempts).toBe(1);
+      let entered!: () => void;
+      let release!: () => void;
+      const enteredP = new Promise<void>((r) => {
+        entered = r;
+      });
+      const releaseP = new Promise<void>((r) => {
+        release = r;
+      });
+      mailer.send = async () => {
+        entered();
+        await releaseP;
+        return c.late();
+      };
+      const lateRun = h.worker.processClaimed([first]);
+      await enteredP;
+      await expire(first.id);
+      const [second] = await n.claimDue(h.db, 1, 120000);
+      expect(second.id).toBe(first.id);
+      expect(second.attempts).toBe(2);
+      release();
+      const lateReport = await lateRun;
+      mailer.send = realSend;
+
+      if (c.name === 'sent') {
+        expect(lateReport).toMatchObject({ claimed: 1, sent: 1, skipped: 0 });
+        expect((await state(first.id)).state).toBe('sent');
+        // The newer attempt must not queue the message again.
+        expect(await n.markRetry(h.db, second.id, second.attempts, 1000, 'late')).toBe(false);
+        expect((await state(first.id)).state).toBe('sent');
+        continue;
+      }
+      expect(lateReport, c.name).toMatchObject({
+        claimed: 1,
+        sent: 0,
+        retried: 0,
+        failed: 0,
+        cancelled: 0,
+        skipped: 1,
+      });
+      expect(await state(first.id), c.name).toEqual({
+        state: 'sending',
+        attempts: 2,
+        last_error: null,
+        cancelled_by: null,
+        sent_at: null,
+      });
+      expect(await h.worker.processClaimed([second]), c.name).toMatchObject({
+        claimed: 1,
+        sent: 1,
+      });
+      expect((await state(first.id)).state, c.name).toBe('sent');
+    }
+
+    // Also verify markIneligible cannot overwrite a newer claim when eligibility changes mid-flight.
+    const p2 = await page(h.db);
+    const unsub = await confirmed(h, p2, 'unsub@inbox.test');
+    await event(h, p2);
+    const [first] = await n.claimDue(h.db, 1, 120000);
+    await expire(first.id);
+    const [second] = await n.claimDue(h.db, 1, 120000);
+    expect(second.id).toBe(first.id);
+    expect(second.attempts).toBe(2);
+    // Simulate a late attempt-1 worker calling markIneligible after attempt 2 claimed the row.
+    await n.unsubscribe(h.db, unsub.u);
+    expect(await n.markIneligible(h.db, first.id, first.attempts)).toBe(false);
+    expect(await state(first.id)).toMatchObject({
+      state: 'sending',
+      attempts: 2,
+      cancelled_by: null,
+    });
+    expect(await h.worker.processClaimed([second])).toMatchObject({
+      claimed: 1,
+      cancelled: 1,
+    });
+    expect(await state(first.id)).toMatchObject({
+      state: 'cancelled',
+      attempts: 2,
+      cancelled_by: 'worker:ineligible',
+    });
+  });
   it('incident and maintenance payloads retain context and transaction rollback; recurring changes use explicit keys', async () => {
     const p = await page(h.db),
       c = await component(h.db, p.id);

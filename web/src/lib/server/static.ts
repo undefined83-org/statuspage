@@ -1,22 +1,13 @@
 import { createHash } from "node:crypto";
 import { readFile, stat } from "node:fs/promises";
 import { resolve, sep, extname } from "node:path";
+import { contentType } from "mime-types";
 import type { Queryable } from "./db";
 import { sessionKey } from "./session";
 import { resolve_session } from "./auth";
 import { text } from "./http";
+import { mediaTypeOf } from "./media-type";
 import { CSP } from "./security";
-const types: Record<string, string> = {
-  ".html": "text/html; charset=utf-8",
-  ".js": "text/javascript; charset=utf-8",
-  ".css": "text/css; charset=utf-8",
-  ".json": "application/json",
-  ".svg": "image/svg+xml",
-  ".woff2": "font/woff2",
-  ".png": "image/png",
-  ".ico": "image/x-icon",
-  ".txt": "text/plain; charset=utf-8",
-};
 const publicRoot = () => process.env.PUBLIC_STATIC_DIR ?? "public/static";
 const versions = new Map<string, Promise<string | null>>();
 function contained(root: string, path: string): string | null {
@@ -79,7 +70,7 @@ async function file(
     const s = await stat(target);
     if (!s.isFile()) return null;
     const headers: Record<string, string> = {
-      "content-type": types[extname(target)] ?? "application/octet-stream",
+      "content-type": contentType(extname(target)) || "application/octet-stream",
       "last-modified": s.mtime.toUTCString(),
     };
     if (cacheControl) {
@@ -99,7 +90,7 @@ async function file(
  * script by its hash, so it runs and any other inline script stays blocked.
  */
 async function allowInlineScripts(response: Response): Promise<Response> {
-  if (!response.headers.get("content-type")?.startsWith("text/html")) return response;
+  if (mediaTypeOf(response.headers.get("content-type")) !== "text/html") return response;
   const html = await response.text();
   const hashes = Array.from(
     html.matchAll(/<script>([\s\S]*?)<\/script>/g),

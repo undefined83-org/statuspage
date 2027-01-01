@@ -75,6 +75,14 @@ it('signs a plain configured secret as its UTF-8 bytes', () => {
   expect(() => verify(b64('test-key'), body, headers, 1700000000)).not.toThrow();
 });
 
+it('falls back to UTF-8 bytes when a whsec_-prefixed secret is not valid base64', () => {
+  for (const suffix of ['mysecret123', 'ab==', 'AAAA=']) {
+    const secret = ['whsec', suffix].join('_');
+    const { body, headers } = webhookRequest(row, secret, 1700000000);
+    expect(() => verify(b64(secret), body, headers, 1700000000)).not.toThrow();
+  }
+});
+
 it('sends no signature headers to Slack incoming webhooks', () => {
   const slack = new URL('https://hooks.slack.com/services/example/only/test');
   const r = { ...row, payload: { page: { name: 'P' }, incident: { name: 'I', status: 'resolved', impact: 'none', incident_updates: [] } } };

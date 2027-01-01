@@ -25,8 +25,10 @@ export async function probe(
     port = config.port === undefined ? 443 : config.port;
   if (
     typeof host !== 'string' ||
+    !host.trim() ||
+    host.includes('\0') ||
     !Number.isInteger(port) ||
-    Number(port) < 0 ||
+    Number(port) < 1 ||
     Number(port) > 65535
   )
     return err('bad tls config');

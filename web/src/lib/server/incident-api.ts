@@ -83,6 +83,8 @@ async function metadata(db: Queryable, page_id: string) {
       [page_id],
     )
   ).rows;
+  // Hidden components are listed, but the page's freshness is not theirs.
+  const counted = new Set(obs.map((o) => o.component_id));
   return {
     version: 1,
     capabilities,
@@ -92,6 +94,7 @@ async function metadata(db: Queryable, page_id: string) {
       state: v.freshness,
       data_current_through: v.data_current_through
         ? (precise
+            .filter((o) => counted.has(o.component_id))
             .map((o) => o.latest_observed_at)
             .filter(Boolean)
             .sort()[0] ?? null)

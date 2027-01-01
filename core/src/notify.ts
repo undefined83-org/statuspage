@@ -61,14 +61,19 @@ const STORE_CONFIRM_HASH_0 =
   "UPDATE subscribers SET confirm_token_hash = $3 WHERE id = $1 AND (state = 'pending' OR pending_subscription IS NOT NULL) AND confirm_issued_at = $2";
 const RENEW_LEASE_0 =
   "UPDATE notification_outbox SET locked_until = now() + $3::interval, updated_at = now() WHERE id = $1 AND state = 'sending' AND attempts = $2";
+// Not fenced on the attempt: a late worker that did deliver must stop a newer attempt from retrying.
 const MARK_SENT_0 =
-  "UPDATE notification_outbox SET state = 'sent', sent_at = now(), locked_until = NULL, updated_at = now() WHERE id = $1 AND state = 'sending'";
+  "UPDATE notification_outbox SET state = 'sent', sent_at = now(), locked_until = NULL, updated_at = now() " +
+  "WHERE id = $1 AND state = 'sending'";
 const MARK_RETRY_0 =
-  "UPDATE notification_outbox SET state = 'pending', next_attempt_at = now() + $2::interval, locked_until = NULL, last_error = $3, updated_at = now() WHERE id = $1 AND state = 'sending'";
+  "UPDATE notification_outbox SET state = 'pending', next_attempt_at = now() + $3::interval, locked_until = NULL, " +
+  "last_error = $4, updated_at = now() WHERE id = $1 AND state = 'sending' AND attempts = $2";
 const MARK_FAILED_0 =
-  "UPDATE notification_outbox SET state = 'failed', failed_at = now(), locked_until = NULL, last_error = $2, updated_at = now() WHERE id = $1 AND state = 'sending'";
+  "UPDATE notification_outbox SET state = 'failed', failed_at = now(), locked_until = NULL, last_error = $3, " +
+  "updated_at = now() WHERE id = $1 AND state = 'sending' AND attempts = $2";
 const MARK_INELIGIBLE_0 =
-  "UPDATE notification_outbox SET state = 'cancelled', cancelled_at = now(), cancelled_by = 'worker:ineligible', locked_until = NULL, updated_at = now() WHERE id = $1 AND state = 'sending'";
+  "UPDATE notification_outbox SET state = 'cancelled', cancelled_at = now(), cancelled_by = 'worker:ineligible', " +
+  "locked_until = NULL, updated_at = now() WHERE id = $1 AND state = 'sending' AND attempts = $2";
 const OUTBOX_COUNTS_0 =
   'SELECT state, count(*) FROM notification_outbox WHERE page_id = $1 GROUP BY state';
 const SUBSCRIBER_COUNTS_0 =
@@ -564,26 +569,34 @@ export async function renewLease(
     ])) === 1
   );
 }
-export async function markSent(db: Queryable, id: string): Promise<void> {
-  await db.query(MARK_SENT_0, [id]);
+export async function markSent(db: Queryable, id: string): Promise<boolean> {
+  return (await count(db, MARK_SENT_0, [id])) === 1;
 }
 export async function markRetry(
   db: Queryable,
   id: string,
+  attempts: number,
   backoffMs: number,
   error: string,
-): Promise<void> {
-  await db.query(MARK_RETRY_0, [id, interval(backoffMs), error]);
+): Promise<boolean> {
+  return (
+    (await count(db, MARK_RETRY_0, [id, attempts, interval(backoffMs), error])) === 1
+  );
 }
 export async function markFailed(
   db: Queryable,
   id: string,
+  attempts: number,
   error: string,
-): Promise<void> {
-  await db.query(MARK_FAILED_0, [id, error]);
+): Promise<boolean> {
+  return (await count(db, MARK_FAILED_0, [id, attempts, error])) === 1;
 }
-export async function markIneligible(db: Queryable, id: string): Promise<void> {
-  await db.query(MARK_INELIGIBLE_0, [id]);
+export async function markIneligible(
+  db: Queryable,
+  id: string,
+  attempts: number,
+): Promise<boolean> {
+  return (await count(db, MARK_INELIGIBLE_0, [id, attempts])) === 1;
 }
 export interface OutboxCounts {
   pending: number;

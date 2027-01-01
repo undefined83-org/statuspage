@@ -20,7 +20,7 @@ export function historyDay(date:string, since:string, row:DurationRollup|undefin
       : 'day';
   const [status, measured]=classify(row??null,span);
   // Incomplete days contribute neither downtime nor up time to an SLA.
-  const full=!!measured && measured.observed_seconds>=span*REQUIRED_COVERAGE;
+  const full=span>0 && !!measured && measured.observed_seconds>=span*REQUIRED_COVERAGE;
   // Status durations lie inside the observed spans, but today's stored ones also
   // cover vouched time still ahead of now (status-page#40). Keep them within the
   // observed time that has passed, worst status first as the sweep assigns them,

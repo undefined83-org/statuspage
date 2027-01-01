@@ -2,6 +2,7 @@
 // (status-page#39). Resolved interruptions stay listed, so an entry only counts while it
 // was updated recently. Its Atom feed keeps the first publication time and misses the
 // "[UPDATE …]" lines, so the page is the source.
+import { decodeHTML } from 'entities';
 import type { ProbeStatus } from './http_assertion.ts';
 
 export type ContaboAssertion = {
@@ -57,17 +58,8 @@ export function posted(head: string, body: string, now: number): number | null {
   return latest;
 }
 
-const ENTITIES: Record<string, string> = { nbsp: ' ', amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
-const codePoint = (n: number): string =>
-  Number.isInteger(n) && n >= 0 && n <= 0x10ffff && !(n >= 0xd800 && n <= 0xdfff) ? String.fromCodePoint(n) : '�';
 export function text(html: string): string {
-  return html
-    .replace(/<[^>]*>/g, ' ')
-    .replace(/&(#\d{1,8}|#x[0-9a-f]{1,8}|[a-z]{1,10});/gi, (all, e: string) =>
-      e[0] === '#'
-        ? codePoint(e[1]?.toLowerCase() === 'x' ? parseInt(e.slice(2), 16) : Number(e.slice(1)))
-        : (ENTITIES[e.toLowerCase()] ?? all),
-    )
+  return decodeHTML(html.replace(/<[^>]*>/g, ' '))
     .replace(/\s+/g, ' ')
     .trim();
 }

@@ -9,8 +9,10 @@ export async function probe(
     return err('bad tcp config');
   if (
     typeof config.host !== 'string' ||
+    !config.host.trim() ||
+    config.host.includes('\0') ||
     !Number.isInteger(config.port) ||
-    Number(config.port) < 0 ||
+    Number(config.port) < 1 ||
     Number(config.port) > 65535
   )
     return err('bad tcp config');

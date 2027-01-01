@@ -377,5 +377,39 @@ describe.skipIf(!enabled)(
         stop();
       }
     });
+    it("creating a component emits a layout page_events notification so live views resync and cache clears", async () => {
+      const p = await h.page(),
+        rt = new Realtime(h.db());
+      await rt.start();
+      let stop = () => {};
+      try {
+        const nextEvent = () =>
+          new Promise<{ page_id: string; id: string; kind: string; op: string; slug: string }>((resolve, reject) => {
+            const timer = setTimeout(() => reject(new Error("component create LISTEN timeout")), 1500);
+            stop = rt.broadcaster.subscribe(p.id, (u) => {
+              if (!u) return;
+              clearTimeout(timer);
+              stop();
+              resolve(u.event);
+            });
+          });
+        const pending = nextEvent();
+        const res = await h.call(`/api/v1/pages/${p.id}/components`, "POST", { name: "Search" });
+        expect(res.status).toBe(201);
+        const { id } = (await res.json()) as { id: string };
+        const event = await pending;
+        expect(event).toEqual({
+          page_id: p.id,
+          id,
+          kind: "component",
+          op: "layout",
+          slug: p.slug,
+        });
+        expect(await frames_for(h.db(), event)).toEqual([resync()]);
+      } finally {
+        stop();
+        await rt.stop();
+      }
+    });
   },
 );

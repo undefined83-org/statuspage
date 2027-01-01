@@ -19,6 +19,8 @@
     "@sveltejs/adapter-node": "^5.2.0",
     "@sveltejs/kit": "^2.8.0",
     "@sveltejs/vite-plugin-svelte": "^5.1.1",
+    "@types/mime-types": "^3.0.1",
+    "@types/negotiator": "^0.6.5",
     "@types/node": "^26.1.1",
     "nodemailer": "^10.6.0",
     "svelte": "^5.1.0",
@@ -28,10 +30,16 @@
     "vitest": "^3.2.7"
   },
   "dependencies": {
-    "@status-page/core": "*",
     "@status-page/auth": "file:vendor/status-page-auth-0.6.0.tgz",
+    "@status-page/core": "*",
     "anafanafo": "^2.0.0",
+    "content-type": "^3.1.1",
+    "cookie-v2": "npm:cookie@^2.0.2",
+    "csv-parse": "^7.0.3",
+    "csv-stringify": "^6.9.0",
     "lru-cache": "^11.5.4",
+    "mime-types": "^3.0.2",
+    "negotiator": "^1.1.0",
     "p-retry": "^9.0.0",
     "rate-limiter-flexible": "11.7.1",
     "zod": "^4.6.7"

@@ -163,6 +163,10 @@ export async function probe(
                 reason: 'status assertion failed',
               }),
             );
+          if (bodyFailed)
+            return finish(
+              down({ http_status: code, reason: 'body read failed' }),
+            );
           if (
             typeof config.body_contains === 'string' &&
             !body.includes(config.body_contains)
@@ -172,10 +176,6 @@ export async function probe(
                 http_status: code,
                 reason: 'body_contains assertion failed',
               }),
-            );
-          if (bodyFailed && assertion?.kind === 'contabo_status_page')
-            return finish(
-              down({ http_status: code, reason: 'body read failed' }),
             );
           finish(
             assertion
@@ -210,7 +210,7 @@ export async function probe(
         response.on('end', () => {
           if (!bodyTooLarge) evaluate(Buffer.concat(chunks).toString('utf8'));
         });
-        // reqwest text().unwrap_or_default() treats a body-read failure as empty text.
+        // A body that breaks off is a failed check, whatever its assertion maps a mismatch to.
         response.on('error', () => {
           if (bodyTooLarge) return;
           bodyFailed = true;

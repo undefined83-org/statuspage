@@ -1,11 +1,11 @@
-import { addDays, calendarDate, utcMidnight } from '@status-page/core/dates';
+import { calendarDate, utcMidnight } from '@status-page/core/dates';
 import { UPTIME_DAYS } from '@status-page/core/uptime-queries';
 export { UPTIME_DAYS } from '@status-page/core/uptime-queries';
 import { error } from '@sveltejs/kit';
 import type { Queryable } from './db';
 import { PUBLIC_COMPONENT } from './contract';
-import { HISTORY_DAY_INCIDENTS, history_entries_sql } from './history';
-import { seconds_on, type Window } from '@status-page/core/maintenance';
+import { HISTORY_DAY_INCIDENTS } from './history';
+import { seconds_on, windows_for_page, type Window } from '@status-page/core/maintenance';
 import { addM, daysIn, diffM, historyDay, type DurationRollup, type HistoryDay } from '@status-page/core/uptime';
 import { renderUptime } from './uptime-render';
 export interface HistoryComponent {id:string;name:string;since:string;group:string}
@@ -46,20 +46,18 @@ export async function uptime_view(db:Queryable,page:string,params=new URLSearchP
   const target=[99.5,99.9,99.95,99.99].includes(Number(params.get('target')))?Number(params.get('target')):99.9;
   const selectedDay=params.get('day');
   if(selectedDay&&(!/^\d{4}-\d{2}-\d{2}$/.test(selectedDay)||!selectedDay.startsWith(month)||+selectedDay.slice(8)>daysIn(month)||+selectedDay.slice(8)<1||selectedDay>today))error(400,'Invalid day');
-  const recorded = selectedDay
-    ? (await db.query(history_entries_sql(true), [
-        page, utcMidnight(selectedDay), utcMidnight(addDays(selectedDay, 1)), now, focus,
-      ])).rows
+  const dayActive = Boolean(selectedDay && focus);
+  const windows: Window[] = dayActive
+    ? await windows_for_page(db, page, utcMidnight(selectedDay!), now)
     : [];
-  const windows:Window[]=recorded.filter(e=>e.kind==='maintenance').map(e=>({start:new Date(e.start),end:new Date(e.finish),component_ids:[focus]}));
   const rollups:DurationRollup[]=ids.length?(await db.query(UPTIME_DAYS,[page,ids,earliest+'-01',today,now])).rows:[];
   const byId=new Map(comps.map(c=>[c.id,c])),byDay=new Map(rollups.map(r=>[r.component_id+'|'+r.day,r]));
   const cache=new Map<string,HistoryDay[]>();
   const day=(id:string,d:string)=>{const point=historyDay(d,byId.get(id)!.since,byDay.get(id+'|'+d),now);if(d===selectedDay)point.min.maint=seconds_on(windows,id,d,now)/60;return point;};
   const monthDays=(id:string,ym:string)=>{const key=id+'|'+ym;let a=cache.get(key);if(!a){a=Array.from({length:daysIn(ym)},(_,i)=>day(id,ym+'-'+String(i+1).padStart(2,'0')));cache.set(key,a);}return a;};
   const D:HistoryData={comps,groups,byId,earliest,months,years,day,month:monthDays,yearDays:(id,y)=>months.filter(m=>m.startsWith(y)).flatMap(m=>monthDays(id,m))};
-  const st:UptimeState={filter,target,year,month,focus,sel:selectedDay?{id:focus,date:selectedDay}:null};
-  const entries=selectedDay?(await db.query(HISTORY_DAY_INCIDENTS,[page,selectedDay,focus])).rows:[];
+  const st:UptimeState={filter,target,year,month,focus,sel:dayActive?{id:focus,date:selectedDay!}:null};
+  const entries=dayActive?(await db.query(HISTORY_DAY_INCIDENTS,[page,selectedDay,focus])).rows:[];
   const incidents = entries.map((e) => ({
     id: e.id,
     date: calendarDate(e.started_at, 'UTC'),

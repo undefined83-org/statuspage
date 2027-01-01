@@ -1,5 +1,5 @@
 import { it, expect } from "vitest";
-import { firstPageFields } from "../../src/lib/server/first-page";
+import { checkSlug, firstPageFields } from "../../src/lib/server/first-page";
 import { readerSettings } from "../../src/lib/server/config";
 
 it("requires explicit activation", () => {
@@ -11,4 +11,10 @@ it("keeps the first address linkable and clear of product routes", () => {
     expect(()=>firstPageFields({slug,name:"Page"})).toThrow();
   expect(firstPageFields({slug:"team-one",name:"  Our status "})).toEqual({slug:"team-one",name:"Our status"});
   expect(()=>firstPageFields({slug:"team-one",name:"   "})).toThrow();
+});
+
+it("refuses a page address that is not a plain path segment or hides one of the server's own", () => {
+  for (const slug of [" ", "A", "a/b", "a--b", "-a", "a b", "é", "admin", "sse", "healthz", "a".repeat(201)])
+    expect(() => checkSlug(slug), slug).toThrow("slug must be");
+  expect(() => checkSlug("2-ok")).not.toThrow();
 });

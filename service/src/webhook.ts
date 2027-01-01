@@ -5,8 +5,16 @@ import { chatReceiver, resolveWebhook } from '../../core/src/webhook.ts';
 // A `whsec_` secret is Standard Webhooks key material (base64 after the prefix). Any other
 // configured secret is used as its UTF-8 bytes, so receivers verify it as `whsec_` + base64(secret).
 const WHSEC = /^whsec_[A-Za-z0-9+/]+={0,2}$/;
-const hook = (secret: string) =>
-  WHSEC.test(secret) ? new Webhook(secret) : new Webhook(Buffer.from(secret, 'utf8'), { format: 'raw' });
+const hook = (secret: string) => {
+  if (WHSEC.test(secret)) {
+    try {
+      return new Webhook(secret);
+    } catch {
+      return new Webhook(Buffer.from(secret, 'utf8'), { format: 'raw' });
+    }
+  }
+  return new Webhook(Buffer.from(secret, 'utf8'), { format: 'raw' });
+};
 
 /**
  * Standard Webhooks `webhook-signature`: one `v1,<base64>` per key, separated by spaces, so a

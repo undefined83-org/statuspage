@@ -270,6 +270,50 @@ describe('prober probe parity', () => {
       ).detail.error,
     ).toBe('http timeout');
   });
+  it('body timeout after 200 headers is down and retried even when assertions map mismatches to degraded', async () => {
+    let attempts = 0;
+    const stall = httpServer((_req, res) => {
+      attempts++;
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.write('{"status":');
+    });
+    servers.push(stall);
+    await new Promise<void>((r) => stall.listen(0, '127.0.0.1', r));
+    const url = `http://127.0.0.1:${(stall.address() as AddressInfo).port}/`;
+    const jsonResult = await http.probe(
+      {
+        url,
+        assertion: {
+          kind: 'json_equals',
+          path: ['status'],
+          value: 'ok',
+          on_invalid: 'degraded',
+        },
+      },
+      100,
+    );
+    expect(jsonResult).toMatchObject({
+      status: 'major_outage',
+      latency_ms: null,
+      detail: { http_status: 200, reason: 'body read failed' },
+    });
+    attempts = 0;
+    const retried = await run(
+      'http',
+      {
+        url,
+        assertion: {
+          kind: 'body_contains',
+          value: 'ok',
+          on_mismatch: 'degraded',
+        },
+      },
+      100,
+      [10],
+    );
+    expect(retried.status).toBe('major_outage');
+    expect(attempts).toBe(2);
+  });
   it('TCP opens a listener and refuses a closed port or invalid config', async () => {
     const server = tcpServer((s) => s.end());
     await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
@@ -283,6 +327,21 @@ describe('prober probe parity', () => {
       'major_outage',
     );
     expect((await tcp.probe({ host: 'x' }, 100)).status).toBe('major_outage');
+  });
+  it('TCP and TLS reject empty, blank, NUL-containing hosts and port 0 instead of probing localhost or throwing', async () => {
+    const server = tcpServer((s) => s.end());
+    servers.push(server);
+    await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+    const port = (server.address() as AddressInfo).port;
+    for (const config of [
+      { host: '', port },
+      { host: '   ', port },
+      { host: 'example.com\0', port },
+      { host: '127.0.0.1', port: 0 },
+    ]) {
+      expect(await tcp.probe(config, 500)).toEqual(err('bad tcp config'));
+      expect(await tls.probe(config, 500)).toEqual(err('bad tls config'));
+    }
   });
   it.each([
     [30, 'operational'],

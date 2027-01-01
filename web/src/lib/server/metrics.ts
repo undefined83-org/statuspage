@@ -1,7 +1,7 @@
 import { MetricCreateRequest, MetricPatchRequest } from "../contract/schemas";
 import { tx, type Queryable } from "./db";
 import { body, HttpError, json, text, one, notFound } from "./http";
-import { record } from "./mutations";
+import { notify, record } from "./mutations";
 
 const headers = { "cache-control": "private, no-store" };
 const day = 24 * 60 * 60 * 1000;
@@ -96,11 +96,12 @@ export async function metricAdmin(
     const input = parsed.data;
     const config = settings(input, { suffix: "", decimal_places: 0, y_axis_min: null, y_axis_max: null });
     return tx(db, async (c) => {
-      await one(c, "SELECT id FROM pages WHERE id=$1 FOR KEY SHARE", [id], "page");
+      const page = await one(c, "SELECT id, slug FROM pages WHERE id=$1 FOR KEY SHARE", [id], "page");
       const { rows: [metric] } = await c.query(`
         INSERT INTO metrics (page_id, name, suffix, decimal_places, y_axis_min, y_axis_max, show_on_page)
         VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING *`, [id, ...config]);
       await record(c, id, actor, "create", "metric", metric.id, null, metric);
+      if (metric.show_on_page) await notify(c, id, metric.id, page.slug, "metric", "insert");
       return json(metric, 201, headers);
     });
   }
@@ -126,6 +127,10 @@ export async function metricAdmin(
     if (verb === "DELETE") {
       await c.query("DELETE FROM metrics WHERE id=$1", [id]);
       await record(c, metric.page_id, actor, "delete", "metric", id, metric, null);
+      if (metric.show_on_page) {
+        const { slug } = await one(c, "SELECT slug FROM pages WHERE id=$1", [metric.page_id], "page");
+        await notify(c, metric.page_id, id, slug, "metric", "delete");
+      }
       return text("", 204, headers);
     }
     if (resource === "metric") {
@@ -135,6 +140,10 @@ export async function metricAdmin(
         UPDATE metrics SET name=$2, suffix=$3, decimal_places=$4, y_axis_min=$5,
           y_axis_max=$6, show_on_page=$7, updated_at=now() WHERE id=$1 RETURNING *`, [id, ...settings(parsed.data, metric)]);
       await record(c, metric.page_id, actor, "update", "metric", id, metric, updated);
+      if (metric.show_on_page || updated.show_on_page) {
+        const { slug } = await one(c, "SELECT slug FROM pages WHERE id=$1", [metric.page_id], "page");
+        await notify(c, metric.page_id, id, slug, "metric", "update");
+      }
       return json(updated, 200, headers);
     }
 
@@ -149,6 +158,7 @@ export async function metricAdmin(
     await c.query("DELETE FROM metric_points WHERE metric_id=$1 AND ts < $2",
       [id, new Date(now - retention)]);
     await record(c, metric.page_id, actor, "submit_data", "metric", id, null, { count });
+    // No notify: points arrive on a schedule, and each notification empties the whole page cache. The cache's ttl covers them.
     return json({ accepted: count }, 201, headers);
   });
 }

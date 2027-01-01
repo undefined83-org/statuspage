@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, it, expect } from 'vitest';
-import { evaluate, times, type ContaboAssertion } from '../src/contabo_status.ts';
+import { evaluate, text, times, type ContaboAssertion } from '../src/contabo_status.ts';
 import { HttpAssertion } from '../src/http_assertion.ts';
 
 // The page as served on 21 Nov 2026: two EU interruptions (Auto Backup, last time
@@ -109,5 +109,20 @@ describe('contabo_status_page assertion', () => {
     expect(evaluate(a, 'x'.repeat(1_000_001), now)).toMatchObject({ status: 'degraded', reason: 'page too large' });
     const many = shell(interruption(9, '21.11.2026 01:00 am (UTC+1)', 'EU', '[UPDATE 21.11.2026 01:00 am (UTC+1)] '.repeat(20_000)));
     expect(evaluate(a, many, now).status).toBe('degraded');
+  });
+});
+
+describe('text', () => {
+  it.each([
+    ['EU&nbsp;<b>region</b>', 'EU region'],
+    ['09:00 &ndash; 10:00', '09:00 – 10:00'],
+    ['we&rsquo;re &ldquo;on it&rdquo;&hellip;', 'we’re “on it”…'],
+    // Windows-1252 numbers mean the characters browsers show, not control characters.
+    ['we&#146;re back &#150; &#x97; done', 'we’re back – — done'],
+    ['&#xD800;|&#x110000;|&#0;', '\uFFFD|\uFFFD|\uFFFD'],
+    ['&amp;lt;b&amp;gt;', '&lt;b&gt;'],
+    ['&lt;b&gt; R&D &unknown;', '<b> R&D &unknown;'],
+  ])('decodes %s once, as a browser does', (html, expected) => {
+    expect(text(html)).toBe(expected);
   });
 });

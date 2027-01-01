@@ -52,23 +52,27 @@ export class TrustedProxyIpExtractor {
       this.blocks.addAddress("::1", "ipv6");
     }
   }
+  private normalize(ip: string) {
+    return /^::ffff:/i.test(ip) && isIP(ip.slice(7)) === 4 ? ip.slice(7) : ip;
+  }
   trusted(ip: string) {
+    const normalized = this.normalize(ip);
+    const family = isIP(normalized);
     return (
-      Boolean(isIP(ip)) &&
-      this.blocks.check(ip, isIP(ip) === 4 ? "ipv4" : "ipv6")
+      Boolean(family) &&
+      this.blocks.check(normalized, family === 4 ? "ipv4" : "ipv6")
     );
   }
   extract(peer: string, xff: string | null): string {
     // adapter-node must retain its socket-based getClientAddress: do not set ADDRESS_HEADER.
-    if (peer.startsWith("::ffff:") && isIP(peer.slice(7)) === 4)
-      peer = peer.slice(7);
+    peer = this.normalize(peer);
     if (!isIP(peer)) throw new HttpError(500);
     if (!this.trusted(peer)) return peer;
     return (
       (xff ?? "")
         .split(",")
         .reverse()
-        .map((s) => s.trim())
+        .map((s) => this.normalize(s.trim()))
         .find((s) => isIP(s) && !this.trusted(s)) ?? peer
     );
   }

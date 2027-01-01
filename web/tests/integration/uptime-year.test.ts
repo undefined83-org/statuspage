@@ -1,6 +1,7 @@
 import {describe,it,expect} from 'vitest';
 import {uptime_view} from '../../src/lib/server/uptime';
 import {enabled,harness} from './support';
+import {page_series} from '@status-page/core/daily';
 import {revert_migrations,run_migrations} from '@status-page/core/migrate';
 describe.skipIf(!enabled)('year lens public route data',()=>{
  const h=harness(),now=new Date('2026-10-28T09:40:00Z');
@@ -21,6 +22,51 @@ describe.skipIf(!enabled)('year lens public route data',()=>{
   expect(v.html).toContain(`href="/incidents/${inc}"`);expect(v.html).toContain('Open failure');
   await h.db().query("UPDATE incidents SET withdrawn_at=now(),withdrawn_by='test',withdrawn_reason='false alarm' WHERE id=$1",[inc]);
   expect((await view(p.id,`selected=${c}&day=2026-10-28`)).html).not.toContain('Open failure');
+ });
+ it('counts midnight-crossing, page-wide and in-progress maintenance on the selected day like the 90-day bars',async()=>{
+  const p=await h.page(),c=await h.component(p.id,'API'),other=await h.component(p.id,'Other');
+  await seed(p.id,c);await seed(p.id,other);
+  const cross=(await h.db().query(
+   `INSERT INTO maintenances(page_id,title,status,scheduled_start,scheduled_end)
+    VALUES($1,'Midnight upgrade','completed','2026-10-25T23:00:00Z','2026-10-26T00:30:00Z') RETURNING id`,
+   [p.id])).rows[0].id;
+  await h.db().query('INSERT INTO maintenance_components(page_id,maintenance_id,component_id) VALUES($1,$2,$3)',[p.id,cross,c]);
+  await h.db().query(
+   `INSERT INTO maintenances(page_id,title,status,scheduled_start,scheduled_end)
+    VALUES($1,'Page-wide work','completed','2026-10-24T10:00:00Z','2026-10-24T10:45:00Z')`,
+   [p.id]);
+  const live=(await h.db().query(
+   `INSERT INTO maintenances(page_id,title,status,scheduled_start,scheduled_end)
+    VALUES($1,'Live work','in_progress','2026-10-28T08:00:00Z','2026-10-28T11:00:00Z') RETURNING id`,
+   [p.id])).rows[0].id;
+  await h.db().query('INSERT INTO maintenance_components(page_id,maintenance_id,component_id) VALUES($1,$2,$3)',[p.id,live,c]);
+  await h.db().query(
+   `INSERT INTO maintenances(page_id,title,status,scheduled_start,scheduled_end,public_hidden)
+    VALUES($1,'Hidden work','completed','2026-10-23T10:00:00Z','2026-10-23T11:00:00Z',true)`,
+   [p.id]);
+  const foreign=(await h.db().query(
+   `INSERT INTO maintenances(page_id,title,status,scheduled_start,scheduled_end)
+    VALUES($1,'Other service work','completed','2026-10-23T12:00:00Z','2026-10-23T13:00:00Z') RETURNING id`,
+   [p.id])).rows[0].id;
+  await h.db().query('INSERT INTO maintenance_components(page_id,maintenance_id,component_id) VALUES($1,$2,$3)',[p.id,foreign,other]);
+
+  const bars=new Map((await page_series(h.db(),p.id,[c],now,10)).get(c)!.map(d=>[d.date,d.maintenance_seconds]));
+  expect(bars.get('2026-10-25')).toBe(3600);
+  expect(bars.get('2026-10-26')).toBe(1800);
+  expect(bars.get('2026-10-24')).toBe(2700);
+  expect(bars.get('2026-10-28')).toBe(6000);
+  expect(bars.get('2026-10-23')).toBe(0);
+
+  expect((await view(p.id,`year=2026&month=2026-10&selected=${c}&day=2026-10-25`)).html).toContain('Maintenance 1h');
+  expect((await view(p.id,`year=2026&month=2026-10&selected=${c}&day=2026-10-26`)).html).toContain('Maintenance 30m');
+  expect((await view(p.id,`year=2026&month=2026-10&selected=${c}&day=2026-10-24`)).html).toContain('Maintenance 45m');
+  expect((await view(p.id,`year=2026&month=2026-10&selected=${c}&day=2026-10-28`)).html).toContain('Maintenance 1h 40m');
+  expect((await view(p.id,`year=2026&month=2026-10&selected=${c}&day=2026-10-23`)).html).not.toContain('Maintenance');
+ });
+ it('renders the empty state instead of 500 when ?day= is passed on a page with no public components',async()=>{
+  const p=await h.page();
+  const v=await view(p.id,'day=2026-10-28');
+  expect(v.html).toContain('No services are monitored yet');
  });
 
 });

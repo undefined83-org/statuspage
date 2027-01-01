@@ -95,14 +95,24 @@ export function fromLookup(
     get('STATUS_PAGE_MAIL_TEST_MODE') ?? '',
   );
   const public_url = required('STATUS_PAGE_PUBLIC_URL').replace(/\/+$/, '');
-  if (!/^https?:\/\//.test(public_url))
-    invalid('STATUS_PAGE_PUBLIC_URL', 'must be an http(s) origin');
+  const parsedUrl = URL.parse(public_url);
+  if (
+    !/^https?:\/\//.test(public_url) ||
+    !parsedUrl ||
+    parsedUrl.username ||
+    parsedUrl.password ||
+    parsedUrl.search ||
+    parsedUrl.hash ||
+    (parsedUrl.protocol === 'http:' && parsedUrl.pathname !== '/')
+  )
+    return invalid('STATUS_PAGE_PUBLIC_URL', 'must be an http(s) origin');
   // Match the existing origin gate, including loopback-only HTTP links.
   if (
-    public_url.startsWith('http://') &&
-    !isLoopbackHost(public_url.slice(7).split(':')[0])
+    parsedUrl.protocol === 'http:' &&
+    (!isLoopbackHost(parsedUrl.hostname) ||
+      !public_url.toLowerCase().startsWith(`http://${parsedUrl.hostname}`))
   )
-    invalid(
+    return invalid(
       'STATUS_PAGE_PUBLIC_URL',
       'must be https:// (links carry bearer tokens)',
     );

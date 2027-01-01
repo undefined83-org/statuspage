@@ -8,12 +8,13 @@ export type Preference = {
 };
 export class PreferenceError extends Error {
 }
+const UUID = /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i;
 export async function validatePreference(db: Queryable, pageId: string, raw: Record<string, unknown>): Promise<Preference> {
     const type = raw.type ?? (Array.isArray(raw.component_ids) && raw.component_ids.length ? 'components' : 'page');
     if (!['page', 'components', 'incident', 'manage'].includes(String(type)))
         throw new PreferenceError('Choose a subscription type.');
     const ids = raw.component_ids ?? [];
-    if (!Array.isArray(ids) || ids.length > 200 || ids.some(id => typeof id !== 'string' || !/^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i.test(id)))
+    if (!Array.isArray(ids) || ids.length > 200 || ids.some(id => typeof id !== 'string' || !UUID.test(id)))
         throw new PreferenceError('Invalid services.');
     const component_ids = [...new Set((ids as string[]).map(id => id.toLowerCase()))];
     if (type === 'components' && !component_ids.length)
@@ -23,9 +24,12 @@ export async function validatePreference(db: Queryable, pageId: string, raw: Rec
     if (component_ids.length && (await db.query('SELECT id FROM components WHERE page_id=$1 AND id=ANY($2::uuid[]) AND NOT public_hidden ORDER BY id FOR KEY SHARE', [pageId, component_ids])).rowCount !== component_ids.length)
         throw new PreferenceError('Service not found on this page.');
     if (type === 'incident') {
-        if (typeof raw.incident_id !== 'string' || !/^[a-f\d-]{36}$/i.test(raw.incident_id))
+        if (typeof raw.incident_id !== 'string' || !UUID.test(raw.incident_id))
             throw new PreferenceError('Invalid incident.');
-        const i = (await db.query("SELECT id FROM incidents WHERE page_id=$1 AND id::text=$2 AND status<>'resolved' AND withdrawn_at IS NULL", [pageId, raw.incident_id])).rows[0];
+        const i = (await db.query(
+            "SELECT id FROM incidents WHERE page_id=$1 AND id=$2::uuid AND status<>'resolved' AND withdrawn_at IS NULL",
+            [pageId, raw.incident_id.toLowerCase()],
+        )).rows[0];
         if (!i)
             throw new PreferenceError('This incident has ended. Follow its services for future incidents.');
         return { type, component_ids: [], incident_id: i.id };

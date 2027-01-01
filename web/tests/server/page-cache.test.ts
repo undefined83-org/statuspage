@@ -270,6 +270,9 @@ describe("public page cache", () => {
     expect(encoding("*;q=0, gzip")).toBe("gzip");
     expect(encoding("GZIP")).toBe("gzip");
     expect(encoding("gzip;q=1, br;q=0.1")).toBe("gzip");
+    expect(encoding("identity;q=1, br;q=0.5, gzip;q=0.5")).toBeNull();
+    // What browsers send: gzip first at the same weight still gets brotli.
+    expect(encoding("gzip, deflate, br, zstd")).toBe("br");
     expect(encoding("gzip;q=0.5, br;q=0.5")).toBe("br");
   });
 

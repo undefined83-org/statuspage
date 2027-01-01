@@ -660,6 +660,33 @@ describe.skipIf(!enabled)(
         second.freshness.data_current_through,
       );
     });
+    it("a hidden component's old result does not set the page's data_current_through", async () => {
+      const p = await h.page(),
+        shown = await h.component(p.id),
+        hidden = await h.component(p.id),
+        t = await h.token(p.id, "read");
+      for (const [id, at] of [
+        [shown, "2026-01-02T00:00:00Z"],
+        [hidden, "2026-01-01T00:00:00Z"],
+      ] as const)
+        await h
+          .db()
+          .query(
+            `INSERT INTO component_checks_history(page_id,component_id,source_id,status,observed_at) VALUES($1,$2,$3,'operational',$4)`,
+            [p.id, id, await h.source(p.id, id), at],
+          );
+      await h
+        .db()
+        .query("UPDATE components SET public_hidden=true WHERE id=$1", [
+          hidden,
+        ]);
+      const v = await (await h.nextao(p.id, t.token)).json();
+      expect(v.observations).toHaveLength(2);
+      expect(v.freshness).toMatchObject({
+        active: 1,
+        data_current_through: "2026-01-02T00:00:00.000000Z",
+      });
+    });
     it("maintenance feed preserves verifying/operator states and complete same-page component sets", async () => {
       const p = await h.page("example"),
         c = await h.component(p.id),

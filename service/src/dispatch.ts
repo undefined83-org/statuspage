@@ -69,27 +69,35 @@ export class Dispatcher {
       try {
         const outcome = await this.process(row);
         if (outcome.kind === 'sent') {
-          await notify.markSent(this.db, row.id);
-          report.sent++;
+          if (await notify.markSent(this.db, row.id)) report.sent++;
+          else report.skipped++;
         } else if (outcome.kind === 'ineligible') {
-          await notify.markIneligible(this.db, row.id);
-          report.cancelled++;
+          if (await notify.markIneligible(this.db, row.id, row.attempts))
+            report.cancelled++;
+          else report.skipped++;
         } else if (outcome.kind === 'retry') {
           const delay = backoff(
             row.attempts,
             this.config.backoff_base,
             this.config.backoff_cap,
           );
-          await notify.markRetry(
-            this.db,
-            row.id,
-            row.webhook_id ? Math.round(delay * (0.75 + Math.random() * 0.25)) : delay,
-            outcome.error,
-          );
-          report.retried++;
+          if (
+            await notify.markRetry(
+              this.db,
+              row.id,
+              row.attempts,
+              row.webhook_id
+                ? Math.round(delay * (0.75 + Math.random() * 0.25))
+                : delay,
+              outcome.error,
+            )
+          )
+            report.retried++;
+          else report.skipped++;
         } else {
-          await notify.markFailed(this.db, row.id, outcome.error);
-          report.failed++;
+          if (await notify.markFailed(this.db, row.id, row.attempts, outcome.error))
+            report.failed++;
+          else report.skipped++;
         }
       } catch (err) {
         log.warn({ err, outboxId: row.id }, 'outbox_update_failed_will_reclaim');

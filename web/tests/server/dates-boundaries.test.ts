@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { historyDay } from "@status-page/core/uptime";
+import { maintenance_window } from "../../src/lib/server/admin";
 import { time_range } from "../../src/lib/server/history";
 import { renderUptime } from "../../src/lib/server/uptime-render";
 import type { HistoryComponent, HistoryData, UptimeState } from "../../src/lib/server/uptime";
@@ -60,5 +61,27 @@ describe("server date rendering at timezone boundaries", () => {
     const html = renderUptime(data, state, now, "", []);
     expect(html).toContain("through Dec 31, 2026, 23:30 UTC");
     expect(html).toContain("2026 <small>so far</small>");
+  });
+
+  it("rejects invalid RFC3339 calendar dates and out-of-range times in maintenance_window", () => {
+    for (const [start, end] of [
+      ["2026-02-31T02:00:00Z", "2026-02-31T03:00:00Z"],
+      ["2026-02-29T02:00:00Z", "2026-02-29T03:00:00Z"],
+      ["2026-04-31T02:00:00Z", "2026-04-31T03:00:00Z"],
+      ["2026-01-01T24:00:00Z", "2026-01-02T01:00:00Z"],
+      ["2026-01-01T10:00:60Z", "2026-01-01T11:00:00Z"],
+    ]) {
+      expect(() =>
+        maintenance_window("Upkeep", start, end, "scheduled"),
+      ).toThrow("must be RFC3339");
+    }
+    const [a, b] = maintenance_window(
+      "Leap upkeep",
+      "2024-02-29t02:00:00.5+02:00",
+      "2024-02-29T03:00:00z",
+      "scheduled",
+    );
+    expect(a.toISOString()).toBe("2024-02-29T00:00:00.500Z");
+    expect(b.toISOString()).toBe("2024-02-29T03:00:00.000Z");
   });
 });

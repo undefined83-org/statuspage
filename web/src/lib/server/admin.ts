@@ -3,7 +3,7 @@ import type { z } from "zod";
 import * as contract from "../contract/schemas";
 import { tx } from "./db";
 import { HttpError, body, json, text, uuid, required, one, notFound } from "./http";
-import { firstPage } from "./first-page";
+import { checkSlug, firstPage } from "./first-page";
 import { readers } from "./config";
 import { require_principal } from "./auth";
 import { authorize, listPages, pageRoles } from "./page-roles";
@@ -29,6 +29,7 @@ import {
 } from "./adapters/notify";
 import { Series, RruleError } from "@status-page/core/maintenance";
 import { next_status } from "@status-page/core/maintenance_auto";
+import { parse_rfc3339 } from "@status-page/core/when";
 import { upsert_component_group } from "@status-page/core/component_groups";
 import { serde_datetime } from "@status-page/core/json";
 import { in_maintenance, shown_status, type ComponentStatus } from "@status-page/core/reconcile";
@@ -86,14 +87,13 @@ export function maintenance_window(
   if (!["scheduled", "in_progress", "verifying", "completed"].includes(status))
     throw new HttpError(400, "invalid maintenance status");
   const parse = (v: string, key: string) => {
-    if (
-      !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/i.test(
-        v,
-      ) ||
-      !Number.isFinite(Date.parse(v))
-    )
+    if (/T\d{2}:\d{2}:60/i.test(v))
       throw new HttpError(400, `${key} must be RFC3339`);
-    return new Date(v);
+    try {
+      return parse_rfc3339(v);
+    } catch {
+      throw new HttpError(400, `${key} must be RFC3339`);
+    }
   };
   const a = parse(start, "scheduled_start"),
     b = parse(end, "scheduled_end");
@@ -705,9 +705,7 @@ export async function admin(
     const b = await legacy_body(request, path, verb);
     required(b.slug, "slug");
     required(b.name, "name");
-    // A slug is a URL path segment and travels in live-update events.
-    if (typeof b.slug === "string" && (!b.slug.trim() || b.slug.length > 200 || b.slug.includes("\0")))
-      throw new HttpError(400, "slug must be 1–200 characters and contain no NUL");
+    checkSlug(b.slug);
     try {
       return json(
         await tx(db, async (c) => {
@@ -736,7 +734,7 @@ export async function admin(
     required(b.name, "name");
     return json(
       await tx(db, async (c) => {
-        await one(c, "SELECT id FROM pages WHERE id=$1", [target], "page");
+        const p = await one(c, "SELECT id,slug FROM pages WHERE id=$1", [target], "page");
         let group_id = null;
         if (b.group != null) {
           required(b.group, "group");
@@ -752,6 +750,7 @@ export async function admin(
           name: b.name,
           group: b.group ?? null,
         });
+        await notify(c, target, r.id, p.slug, "component", "layout");
         return r;
       }),
       201,
@@ -873,7 +872,11 @@ export async function admin(
           )
         ).rows[0];
         await c.query(
-          `UPDATE incidents SET status=$2,resolved_at=CASE WHEN $2='resolved' THEN CASE WHEN status='resolved' THEN resolved_at ELSE now() END ELSE NULL END WHERE id=$1`,
+          `UPDATE incidents SET status=$2,
+             resolved_at=CASE WHEN $2='resolved' THEN CASE WHEN status='resolved' THEN resolved_at ELSE now() END ELSE NULL END,
+             resolved_after=CASE WHEN $2='resolved' AND status='resolved' THEN resolved_after ELSE NULL END,
+             resolved_before=CASE WHEN $2='resolved' AND status='resolved' THEN resolved_before ELSE NULL END
+           WHERE id=$1`,
           [target, b.status],
         );
         await record(c, r.page_id, actor, "update", "incident", target, null, {

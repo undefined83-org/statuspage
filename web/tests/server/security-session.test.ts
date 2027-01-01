@@ -41,12 +41,25 @@ describe("session.rs parity", () => {
     if (before === undefined) delete process.env.STATUS_PAGE_SESSION_KEY;
     else process.env.STATUS_PAGE_SESSION_KEY = before;
     expect(set_cookie("v", 3600)).toBe(
-      "__Host-sp_session=v; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=3600",
+      "__Host-sp_session=v; Max-Age=3600; Path=/; HttpOnly; Secure; SameSite=Lax",
     );
     expect(clear_cookie()).toContain("Max-Age=0");
     expect(from_cookie_header("a=1; __Host-sp_session=xyz; b=2")).toBe("xyz");
     expect(from_cookie_header("other=1")).toBeNull();
   });
+});
+describe("set_cookie", () => {
+  it("encodes a value that would end the cookie early", () => {
+    expect(set_cookie("a;b\r\nc", 60)).toMatch(/^__Host-sp_session=a%3Bb%0D%0Ac; /);
+  });
+  it("leaves a signed value unchanged", () => {
+    const value = sign({ sub: "u", epoch: 1, exp: 1000 }, Buffer.alloc(32, 7));
+    expect(set_cookie(value).split("; ")[0]).toBe(`__Host-sp_session=${value}`);
+  });
+  it.each([
+    ["age", () => set_cookie("v", NaN)],
+    ["name", () => set_cookie("v", 60, "bad name;")],
+  ])("refuses an invalid %s", (_, make) => expect(make).toThrow(TypeError));
 });
 describe("trusted_proxy.rs and security.rs parity", () => {
   it("never trusts spoofed XFF from a direct or private-network peer", () => {
@@ -65,6 +78,9 @@ describe("trusted_proxy.rs and security.rs parity", () => {
     }
     const ext = new TrustedProxyIpExtractor("172.20.0.0/16,2001:db8::/32");
     expect(ext.extract("172.20.0.5", "198.51.100.7")).toBe("198.51.100.7");
+    expect(ext.extract("172.20.0.5", "198.51.100.7, ::ffff:172.20.0.9")).toBe("198.51.100.7");
+    expect(ext.extract("172.20.0.5", "::ffff:198.51.100.8")).toBe("198.51.100.8");
+    expect(ext.trusted("::ffff:172.20.0.5")).toBe(true);
     expect(ext.extract("10.0.0.9", "198.51.100.7")).toBe("10.0.0.9");
     expect(ext.trusted("2001:db8::5")).toBe(true);
   });

@@ -13,6 +13,8 @@ import { randomBytes } from "node:crypto";
 import { promisify } from "node:util";
 import { brotliCompress, constants, gzip } from "node:zlib";
 import { LRUCache } from "lru-cache";
+import Negotiator from "negotiator";
+import { mediaTypeOf } from "./media-type";
 
 const br = promisify(brotliCompress);
 const gz = promisify(gzip);
@@ -30,7 +32,7 @@ interface Entry {
 type Flight = Promise<{ own: Response | null; entry: Entry | null }>;
 
 const NONCE = /'nonce-([^']+)'/;
-const STORABLE = /^(text\/html|application\/json)\b/;
+const STORABLE = new Set<string | null>(["text/html", "application/json"]);
 
 export class PageCache {
   // Bounded by bytes as well as count: one home page is about 494 K characters, which V8 keeps at 2 bytes each,
@@ -118,7 +120,7 @@ export class PageCache {
       res.status !== 200 ||
       res.headers.has("set-cookie") ||
       res.headers.has("content-encoding") ||
-      !STORABLE.test(res.headers.get("content-type") ?? "")
+      !STORABLE.has(mediaTypeOf(res.headers.get("content-type")))
     )
       return { own: res, entry: null };
     // The body changes with every nonce, so the render's strong ETag would let a conditional request revalidate a
@@ -196,24 +198,14 @@ const MIN_COMPRESS = 1024;
  * compressed copies. */
 const entryBytes = (e: Entry) => 2 * e.body.length + (e.br?.byteLength ?? 0) + (e.gzip?.byteLength ?? 0) + 1;
 
-/**
- * The encoding to send for an Accept-Encoding header: the accepted coding with the highest q, brotli on a tie, or
- * none. A q of 0 refuses a coding. When the client refuses identity too, it still gets identity rather than a 406.
- */
+/** The encoding to send for an Accept-Encoding header, or null to send the body uncompressed. */
 export function encoding(header: string | null): "br" | "gzip" | null {
-  if (!header) return null;
-  const q = new Map<string, number>();
-  for (const part of header.toLowerCase().split(",")) {
-    const [name, ...params] = part.trim().split(";");
-    if (!name) continue;
-    const qp = params.map((p) => p.trim()).find((p) => p.startsWith("q="));
-    const value = qp ? Number(qp.slice(2)) : 1;
-    q.set(name.trim(), Number.isFinite(value) ? value : 0);
-  }
-  const weight = (c: string) => q.get(c) ?? q.get("*") ?? 0;
-  const [b, g] = [weight("br"), weight("gzip")];
-  if (b <= 0 && g <= 0) return null;
-  return b >= g ? "br" : "gzip";
+  // Browsers list gzip first at the same weight, so `preferred` is what makes them get the smaller brotli copy.
+  // @types/negotiator does not know that option yet.
+  const negotiator: { encoding(available: string[], options: { preferred: string[] }): string | undefined } =
+    new Negotiator({ headers: { "accept-encoding": header ?? "" } });
+  const best = negotiator.encoding(["br", "gzip", "identity"], { preferred: ["br", "gzip"] });
+  return best === "br" || best === "gzip" ? best : null;
 }
 
 const ms = (value: string | undefined, fallback: number) => {

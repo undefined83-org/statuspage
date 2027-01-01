@@ -1,4 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { stringifySetCookie } from "cookie-v2";
 import { readCookie } from "@status-page/auth";
 export const COOKIE_NAME = "__Host-sp_session";
 export const SESSION_TTL_SECS = 12 * 60 * 60;
@@ -64,5 +65,6 @@ export const set_cookie = (
   value: string,
   age = SESSION_TTL_SECS,
   name = COOKIE_NAME,
-) => `${name}=${value}; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=${age}`;
+) =>
+  stringifySetCookie({ name, value, path: "/", secure: true, httpOnly: true, sameSite: "lax", maxAge: age });
 export const clear_cookie = (name = COOKIE_NAME) => set_cookie("", 0, name);

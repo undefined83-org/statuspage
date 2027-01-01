@@ -5,6 +5,7 @@ import { readers } from "./lib/server/config";
 import { CSP, RateLimits } from "./lib/server/security";
 import { closeDatabase, rateLimitDatabase } from "./lib/server/db";
 import { apiError, HttpError } from "./lib/server/http";
+import { mediaTypeOf } from "./lib/server/media-type";
 import { public_route, public_method, public_error } from "./lib/server/public-http";
 process.env.STATUS_PAGE_OUTER_HTTP_SECURITY = "1";
 process.env.BODY_SIZE_LIMIT ??= "2097152";
@@ -33,7 +34,7 @@ const server = createServer(async (req, res) => {
   const writeHead = res.writeHead;
   res.writeHead = (...args: any[]) => {
     const result = Reflect.apply(writeHead, res, args);
-    if (String(res.getHeader("content-type")).startsWith("text/event-stream"))
+    if (mediaTypeOf(res.getHeader("content-type")) === "text/event-stream")
       res.flushHeaders();
     return result;
   };

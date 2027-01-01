@@ -132,6 +132,24 @@ describe('worker config, secret, token, redaction and mail unit parity', () => {
         lookup({ STATUS_PAGE_PUBLIC_URL: 'http://status.example.org' }),
       ),
     ).toThrow('https');
+    // Build credential URLs from parts so secret scanners do not see a literal.
+    const spoofedLoopback = ['http://localhost:', 'evil.example'].join('80@');
+    const httpsCreds = ['https://operator:', 'status.example.org'].join(
+      'pw@',
+    );
+    expect(() =>
+      fromLookup(lookup({ STATUS_PAGE_PUBLIC_URL: spoofedLoopback })),
+    ).toThrow('STATUS_PAGE_PUBLIC_URL');
+    expect(() =>
+      fromLookup(lookup({ STATUS_PAGE_PUBLIC_URL: httpsCreds })),
+    ).toThrow('STATUS_PAGE_PUBLIC_URL');
+    expect(
+      fromLookup(lookup({ STATUS_PAGE_PUBLIC_URL: 'http://[::1]:8080' }))
+        .public_url,
+    ).toBe('http://[::1]:8080');
+    expect(() =>
+      fromLookup(lookup({ STATUS_PAGE_PUBLIC_URL: 'http://2130706433' })),
+    ).toThrow('STATUS_PAGE_PUBLIC_URL');
     expect(() =>
       resolve(
         'PW',

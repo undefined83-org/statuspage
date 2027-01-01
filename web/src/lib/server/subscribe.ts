@@ -10,6 +10,7 @@ import { page_by_slug } from './contract';
 import { page_path, root_slug } from './root';
 import { sign_value, verify_value, sessionKey, from_cookie_header, set_cookie } from './session';
 import { record } from './mutations';
+import { mediaTypeOf } from './media-type';
 const cookieName = '__Host-sp_subscriber';
 function browserWrite(request: Request) {
     const origin = request.headers.get('origin');
@@ -32,9 +33,10 @@ function browserWrite(request: Request) {
 function subscriberSession(request: Request) { const key = sessionKey(), raw = from_cookie_header(request.headers.get('cookie'), cookieName); if (!key || !raw)
     return null; const value = verify_value(raw, key); return value && value.exp > Date.now() && uuid(value.id) && uuid(value.page_id) ? value : null; }
 async function input(request: Request) {
-    if (/^application\/json/i.test(request.headers.get('content-type') ?? ''))
+    const type = mediaTypeOf(request.headers.get('content-type'));
+    if (type === 'application/json')
         return body(request, 8192);
-    if (!/^(multipart\/form-data|application\/x-www-form-urlencoded)(;|$)/i.test(request.headers.get('content-type') ?? ''))
+    if (type !== 'multipart/form-data' && type !== 'application/x-www-form-urlencoded')
         throw new HttpError(415);
     const reader = request.body?.getReader();
     if (!reader)
@@ -58,7 +60,12 @@ async function input(request: Request) {
         reader.releaseLock();
     }
     const raw = Buffer.concat(chunks);
-    const data = await new Request(request.url, { method: 'POST', headers: request.headers, body: raw }).formData();
+    let data: FormData;
+    try {
+        data = await new Request(request.url, { method: 'POST', headers: request.headers, body: raw }).formData();
+    } catch {
+        throw new HttpError(400, 'Invalid form data');
+    }
     const b: Record<string, any> = Object.fromEntries(data);
     b.component_ids = data.getAll('component_ids');
     b.incident_ids = data.getAll('incident_ids');
@@ -93,7 +100,8 @@ export async function subscribe(db: Queryable, request: Request): Promise<Respon
         browserWrite(request);
         if (typeof b.page !== 'string' || typeof b.email !== 'string')
             throw new HttpError(400, 'Email and page are required.');
-        const wantsJson = request.headers.get('accept')?.includes('application/json') || /^application\/json/.test(request.headers.get('content-type') ?? '');
+        const wantsJson = request.headers.get('accept')?.includes('application/json') ||
+            mediaTypeOf(request.headers.get('content-type')) === 'application/json';
         try {
             await requestSubscription(db, b.page, b.email, b);
         }

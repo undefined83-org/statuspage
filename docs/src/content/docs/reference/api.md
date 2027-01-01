@@ -95,7 +95,7 @@ remove the page's audit log and are recorded in `page_deletions` instead.
 | Method and path | Body | Response |
 |---|---|---|
 | `GET /api/v1/pages` | — | `[{"id","slug","name"}]` |
-| `POST /api/v1/pages` | `slug` (1–200 characters, not blank, no NUL), `name`, `branding` (object, optional) | `201 {"id"}`. Global admins only |
+| `POST /api/v1/pages` | `slug` (1–200 lowercase letters and digits with single hyphens between them; not a reserved address such as `admin` or `api`), `name`, `branding` (object, optional) | `201 {"id"}`. Global admins only |
 | `GET /api/v1/tokens` | — (`?all=true` adds revoked keys) | `[{"ident","name","scope","page_id","reporter","created_by","created_at","expires_at","revoked_at","revoked_by","last_used_at"}]`, newest first. The secret is never listed |
 | `POST /api/v1/tokens` | `name` (1–200 characters after trimming, no NUL), `scope` (`read`, `admin` or `incident:write`), `page_id?` (required for `incident:write`, refused for `admin`; the page must exist), `reporter?` (`{"agent_id","name"}`, only with `incident:write`), `expires_at?` (RFC 3339 with an offset, or `YYYY-MM-DD` for UTC midnight, as the CLI takes it; in the future). Wrong JSON types are `422`, invalid values `400` | `201` the key as listed, plus `token` (`spat_p_…`), shown only in this response. `created_by` is the caller |
 | `GET /api/v1/tokens/<ident>` | — | One key, as listed, revoked or not |
@@ -144,8 +144,8 @@ remove the page's audit log and are recorded in `page_deletions` instead.
 | `GET /api/v1/metrics/<metric-id>/data` | Optional ISO `from` and `to`, inclusive | `200` array of up to 10,000 `{ts,value}` points, oldest first |
 | `GET /api/v1/pages/<page-id>/notifications` | — | `{"counts","subscribers","rows"}` (outbox by state, subscribers by state, latest 100 rows with `channel` of `email` or `webhook`) |
 | `GET /api/v1/pages/<page-id>/subscribers?state=&limit=&cursor=` | — | `{"subscribers","nextCursor"}` with `Cache-Control: no-store` |
-| `GET /api/v1/pages/<page-id>/subscribers/export?state=` | — | The roster as a CSV download (`id,email,state,scope,created_at`, scopes joined by `;`), every entry, with `Cache-Control: no-store` |
-| `POST /api/v1/pages/<page-id>/subscribers/import` | CSV body (`Content-Type: text/csv`) with an `email` column | `{"invited","existing"}` |
+| `GET /api/v1/pages/<page-id>/subscribers/export?state=` | — | The roster as a CSV download (`id,email,state,scope,created_at`, scopes joined by `;`), every entry, with `Cache-Control: no-store`. A value a spreadsheet could run as a formula starts with an extra `'`, which the import removes |
+| `POST /api/v1/pages/<page-id>/subscribers/import` | CSV body (`Content-Type: text/csv`) with an `email` column; a `"` inside a field needs the whole field quoted, and malformed quoting answers 400 with the line | `{"invited","existing"}` |
 | `GET /api/v1/pages/<page-id>/subscribers/<subscriber-id>` | — | One roster entry (`id`, `email`, `state`, `created_at`, `scope`) with `Cache-Control: no-store`; `404` when the subscriber is not on that page |
 | `DELETE /api/v1/pages/<page-id>/subscribers/<subscriber-id>` | — | Unsubscribes, as the address's own link does: queued and failed mail is cancelled, the row and its choices stay. Returns the entry; repeating it changes nothing |
 | `GET /api/v1/pages/<page-id>/activity?entity_type=&entity_id=&limit=&cursor=` | — | `{"activity","nextCursor"}`: the page's activity log, newest first, with `Cache-Control: no-store` |

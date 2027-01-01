@@ -202,4 +202,16 @@ describe.skipIf(!enabled)('issue 32 subscription types, PostgreSQL and loopback 
         expect(followHtml).toContain(id);
         expect(followHtml).toContain('This incident');
     });
+    it('accepts uppercase incident UUIDs like component_ids and rejects non-UUID 36-char strings as invalid', async () => {
+        const p = await h.page(), id = await incident(p.id, []);
+        const upper = await call('/api/v1/subscribe', 'POST', {
+            page: p.slug, email: 'upper@example.test', type: 'incident', incident_id: id.toUpperCase(),
+        });
+        expect(upper.status).toBe(202);
+        const dashes = await call('/api/v1/subscribe', 'POST', {
+            page: p.slug, email: 'dashes@example.test', type: 'incident', incident_id: '-'.repeat(36),
+        });
+        expect(dashes.status).toBe(400);
+        expect((await dashes.json()).message).toBe('Invalid incident.');
+    });
 });

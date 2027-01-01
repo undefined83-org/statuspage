@@ -933,6 +933,69 @@ describe.skipIf(!enabled)("#35 observed incident times — PostgreSQL 16", () =>
       listener.release();
     }
   });
+  it("clears retained resolution bounds when reopened via admin API so a later NextAO resolution succeeds", async () => {
+    const p = await h.page(),
+      t = await h.token(p.id),
+      window = bounds(),
+      exact = times();
+    const created = await h.nextao(
+      p.id,
+      t.token,
+      "/incidents",
+      "POST",
+      { ...base, ...exact, observed_window: window },
+      "admin-reopen-seed",
+    );
+    expect(created.status).toBe(201);
+    const { id } = (await created.json()).incident;
+
+    const stillResolved = await h.call(`/api/v1/incidents/${id}/updates`, "POST", {
+      status: "resolved",
+      body: "Follow-up note while resolved.",
+    });
+    expect(stillResolved.status).toBe(201);
+    expect(
+      (await (await h.nextao(p.id, t.token, `/incidents/${id}`)).json())
+        .incident.observed_window,
+    ).toEqual(window);
+
+    const reopen = await h.call(`/api/v1/incidents/${id}/updates`, "POST", {
+      status: "investigating",
+      body: "Problem returned.",
+    });
+    expect(reopen.status).toBe(201);
+
+    const open = (
+      await (await h.nextao(p.id, t.token, `/incidents/${id}`)).json()
+    ).incident;
+    expect(open).toMatchObject({
+      status: "investigating",
+      started_at: exact.started_at,
+      resolved_at: null,
+    });
+    expect(open.observed_window).toEqual({
+      started_after: window.started_after,
+      started_before: window.started_before,
+    });
+
+    const resolvedAgain = await h.nextao(
+      p.id,
+      t.token,
+      `/incidents/${id}/updates`,
+      "POST",
+      { status: "resolved", body: "Recovered again." },
+      "admin-reopen-resolve",
+    );
+    expect(resolvedAgain.status).toBe(201);
+    const after = (await resolvedAgain.json()).incident;
+    expect(after.status).toBe("resolved");
+    expect(after.resolved_at).not.toBeNull();
+    expect(after.resolved_at > window.resolved_before).toBe(true);
+    expect(after.observed_window).toEqual({
+      started_after: window.started_after,
+      started_before: window.started_before,
+    });
+  });
   it("rolls back non-lossily, retains timelines/keys/audits and refuses to fabricate unknown starts", async () => {
     const { p, t, created } = await fixture(),
       first = created.incident,

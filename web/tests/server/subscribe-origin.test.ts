@@ -42,4 +42,18 @@ describe("subscribe browserWrite origin handling", () => {
       subscribe({} as never, post({ origin: "https://status.example" })),
     ).rejects.toMatchObject({ status: 403 });
   });
+
+  it("answers a broken multipart body with 400 instead of 500", async () => {
+    for (const [type, body] of [
+      ["multipart/form-data", "not-multipart"],
+      ["multipart/form-data; boundary=---abc", "no-boundary-in-body"],
+    ]) {
+      const request = new Request("https://status.example/api/v1/subscribe", {
+        method: "POST",
+        headers: { "content-type": type },
+        body,
+      });
+      await expect(subscribe({} as never, request)).rejects.toMatchObject({ status: 400 });
+    }
+  });
 });

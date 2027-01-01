@@ -13,6 +13,7 @@
     "import-monitors": "node --experimental-strip-types src/bin/import-monitors.ts"
   },
   "dependencies": {
+    "entities": "^9.0.0",
     "ipaddr.js": "^2.5.0",
     "pg": "^8.13.0",
     "temporal-polyfill": "^1.0.9"

@@ -10,6 +10,13 @@ import { configuredRoot } from "./config";
 const reserved = new Set(["admin","auth","api","static","data","sse","subscribe","uptime",
   "incidents","history","maintenances","healthz","readyz","versions","setup","new"]);
 
+/** A slug is the first segment of the page's address, so it must not hide one of the server's own. */
+export function checkSlug(slug: string) {
+  if (slug.length > 200 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || reserved.has(slug))
+    throw new HttpError(400,
+      "slug must be 1–200 lowercase letters and digits with single hyphens between them, and not a reserved address");
+}
+
 export function firstPageFields(input: unknown) {
   const result = PageCreateRequest.safeParse(input);
   if (!result.success) throw new HttpError(400, "A page name and slug are required");

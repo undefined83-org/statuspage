@@ -1,6 +1,7 @@
 import { publicMetrics } from "../../src/lib/server/public-metrics";
 import { randomUUID } from "node:crypto";
 import { admin } from "../../src/lib/server/admin";
+import { Realtime } from "../../src/lib/server/realtime";
 import { describe, expect, it } from "vitest";
 import { revert_migrations, run_migrations } from "@status-page/core/migrate";
 import { enabled, harness } from "./support";
@@ -182,6 +183,59 @@ describe.skipIf(!enabled)("admin metrics — PostgreSQL 16", () => {
       SELECT $1,$2,$3::timestamptz - n * interval '1 millisecond',n FROM generate_series(1,10001) g(n)
     `, [metric.id, p.id, iso(timestamp - 60)]);
     expect(await (await h.call(data)).json()).toHaveLength(10000);
+  });
+
+  it("notifies page_events when visible metrics change so the public page cache clears", async () => {
+    const p = await h.page();
+    const rt = new Realtime(h.db());
+    await rt.start();
+    const events: Array<{ page_id: string; id: string; kind: string; op: string; slug: string }> = [];
+    let clears = 0;
+    const stopAny = rt.broadcaster.onAny(() => { clears++; });
+    const stopSub = rt.broadcaster.subscribe(p.id, (u) => {
+      if (u) events.push(u.event);
+    });
+    const waitFor = async (count: number) => {
+      const deadline = Date.now() + 1500;
+      while (events.length < count && Date.now() < deadline)
+        await new Promise((r) => setTimeout(r, 20));
+    };
+    try {
+      // Hidden metric create and data write stay quiet.
+      const hidden = await create(p.id, { name: "Hidden", show_on_page: false });
+      expect((await h.call(hidden.data, "POST", { data: { timestamp: now() - 10, value: 1 } })).status).toBe(201);
+      await new Promise((r) => setTimeout(r, 100));
+      expect(events).toHaveLength(0);
+
+      // Turning show_on_page on notifies.
+      expect((await h.call(hidden.path, "PATCH", { show_on_page: true })).status).toBe(200);
+      await waitFor(1);
+      expect(events[0]).toMatchObject({ page_id: p.id, id: hidden.metric.id, kind: "metric", op: "update", slug: p.slug });
+
+      // Routine data stays quiet, so a metric pushed every few seconds does not keep emptying the cache.
+      expect((await h.call(hidden.data, "POST", { data: { timestamp: now() - 5, value: 2 } })).status).toBe(201);
+      await new Promise((r) => setTimeout(r, 100));
+      expect(events).toHaveLength(1);
+
+      // Turning show_on_page off notifies so the hidden chart leaves cached HTML immediately.
+      expect((await h.call(hidden.path, "PATCH", { show_on_page: false })).status).toBe(200);
+      await waitFor(2);
+      expect(events[1]).toMatchObject({ page_id: p.id, id: hidden.metric.id, kind: "metric", op: "update", slug: p.slug });
+
+      // Creating a visible metric directly and deleting it both notify.
+      const visible = await create(p.id, { name: "Public", show_on_page: true });
+      await waitFor(3);
+      expect(events[2]).toMatchObject({ page_id: p.id, id: visible.metric.id, kind: "metric", op: "insert", slug: p.slug });
+
+      expect((await h.call(visible.path, "DELETE")).status).toBe(204);
+      await waitFor(4);
+      expect(events[3]).toMatchObject({ page_id: p.id, id: visible.metric.id, kind: "metric", op: "delete", slug: p.slug });
+      expect(clears).toBeGreaterThanOrEqual(4);
+    } finally {
+      stopSub();
+      stopAny();
+      await rt.stop();
+    }
   });
 
   it("reverts populated metrics to migration 22 and can migrate forward again", async () => {

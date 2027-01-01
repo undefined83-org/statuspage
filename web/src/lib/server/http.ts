@@ -1,5 +1,6 @@
 import type { Queryable } from "./db";
 import { randomUUID } from "node:crypto";
+import { isJson, mediaTypeOf } from "./media-type";
 export class HttpError extends Error {
   constructor(
     public status: number,
@@ -62,11 +63,7 @@ export async function body(
   request: Request,
   max = 2 * 1024 * 1024,
 ): Promise<Record<string, any>> {
-  if (
-    !/^application\/(?:[\w.-]+\+)?json(?:;|$)/i.test(
-      request.headers.get("content-type") ?? "",
-    )
-  )
+  if (!isJson(mediaTypeOf(request.headers.get("content-type"))))
     throw new HttpError(
       415,
       "Expected request with `Content-Type: application/json`",

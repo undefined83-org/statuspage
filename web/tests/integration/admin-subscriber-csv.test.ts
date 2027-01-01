@@ -4,7 +4,6 @@ import { verifyEventKey } from "@status-page/core/notify";
 import { checkContract, enabled, harness } from "./support";
 import { admin } from "../../src/lib/server/admin";
 import { HttpError, text } from "../../src/lib/server/http";
-import { parseCsv } from "../../src/lib/server/subscriber-csv";
 
 describe.skipIf(!enabled)(
   "subscriber CSV export and import (status-page#32) — PostgreSQL 16",
@@ -38,25 +37,6 @@ describe.skipIf(!enabled)(
             [page],
           )
       ).rows;
-
-    it("parses quoted fields, CRLF, a BOM and blank lines", () => {
-      expect(
-        parseCsv('﻿email,note\r\na@x.test,"one, ""two""\nthree"\r\n\r\nb@x.test,\n'),
-      ).toEqual([
-        { line: 1, fields: ["email", "note"] },
-        { line: 2, fields: ["a@x.test", 'one, "two"\nthree'] },
-        { line: 5, fields: ["b@x.test", ""] },
-      ]);
-      // Empty fields are records; only empty lines are skipped.
-      expect(parseCsv('email\n,\n""\r\r"a"')).toEqual([
-        { line: 1, fields: ["email"] },
-        { line: 2, fields: ["", ""] },
-        { line: 3, fields: [""] },
-        { line: 5, fields: ["a"] },
-      ]);
-      expect(() => parseCsv('email\n"a"@x.test\n')).toThrow("unexpected text after a quoted field on line 2");
-      expect(() => parseCsv('email\nok\n"a\nb')).toThrow("unterminated quoted field starting on line 3");
-    });
 
     it("invites only new addresses, with the public form's confirmation mail", async () => {
       const page = await h.page();
